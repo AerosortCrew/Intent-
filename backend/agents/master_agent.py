@@ -89,6 +89,7 @@ def call_provider(provider, prompt):
 
 
 def _validate_workspace(data):
+    """Validate the AI response before it is saved or shown to a user."""
     required = [
         "workspace_title",
         "project_type",
@@ -101,13 +102,77 @@ def _validate_workspace(data):
     if missing:
         raise RuntimeError("Workspace response is missing: " + ", ".join(missing))
 
-    if not isinstance(data["workspace_layout"], dict):
-        raise RuntimeError("workspace_layout must be an object.")
-    if not isinstance(data["workspace_layout"].get("panels"), list):
-        raise RuntimeError("workspace_layout.panels must be a list.")
-    if not isinstance(data["workflows"], list) or not isinstance(data["first_steps"], list):
-        raise RuntimeError("workflows and first_steps must be lists.")
+    for field in ("workspace_title", "project_type", "summary"):
+        if not isinstance(data[field], str) or not data[field].strip():
+            raise RuntimeError(f"{field} must be a non-empty string.")
 
+    valid_apps = {app["name"] for app in APP_CATALOG}
+    layout = data["workspace_layout"]
+    if not isinstance(layout, dict):
+        raise RuntimeError("workspace_layout must be an object.")
+
+    if layout.get("mode") not in {"focus", "split", "grid", "flow"}:
+        raise RuntimeError("workspace_layout.mode must be focus, split, grid, or flow.")
+
+    panels = layout.get("panels")
+    if not isinstance(panels, list) or not panels:
+        raise RuntimeError("workspace_layout.panels must be a non-empty list.")
+
+    panel_ids = set()
+    for panel in panels:
+        if not isinstance(panel, dict):
+            raise RuntimeError("Every workspace panel must be an object.")
+        for field in ("id", "title", "purpose"):
+            if not isinstance(panel.get(field), str) or not panel[field].strip():
+                raise RuntimeError(f"Every panel must have a non-empty {field}.")
+        if panel["id"] in panel_ids:
+            raise RuntimeError("Workspace panel IDs must be unique.")
+        panel_ids.add(panel["id"])
+
+        recommended_apps = panel.get("recommended_apps")
+        if not isinstance(recommended_apps, list):
+            raise RuntimeError("Each panel's recommended_apps must be a list.")
+        for app in recommended_apps:
+            if not isinstance(app, dict):
+                raise RuntimeError("Every recommended application must be an object.")
+            name = app.get("name")
+            if name not in valid_apps:
+                raise RuntimeError(f"Unknown application in workspace: {name}")
+            for field in ("role", "reason"):
+                if not isinstance(app.get(field), str) or not app[field].strip():
+                    raise RuntimeError(f"Recommended applications must include {field}.")
+
+    if not isinstance(data["workflows"], list):
+        raise RuntimeError("workflows must be a list.")
+    for workflow in data["workflows"]:
+        if not isinstance(workflow, dict):
+            raise RuntimeError("Every workflow must be an object.")
+        for field in ("name", "goal"):
+            if not isinstance(workflow.get(field), str) or not workflow[field].strip():
+                raise RuntimeError(f"Every workflow must include {field}.")
+        steps = workflow.get("steps")
+        if not isinstance(steps, list) or not steps:
+            raise RuntimeError("Every workflow must contain at least one step.")
+        for step in steps:
+            if not isinstance(step, dict):
+                raise RuntimeError("Every workflow step must be an object.")
+            if not isinstance(step.get("order"), int) or step["order"] < 1:
+                raise RuntimeError("Every workflow step must have a positive integer order.")
+            if step.get("application") not in valid_apps:
+                raise RuntimeError(
+                    f"Unknown application in workflow: {step.get('application')}"
+                )
+            for field in ("action", "input_from_previous_step", "output"):
+                if not isinstance(step.get(field), str) or not step[field].strip():
+                    raise RuntimeError(f"Every workflow step must include {field}.")
+
+    for field in ("first_steps", "assumptions", "follow_up_questions"):
+        value = data.get(field, [])
+        if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+            raise RuntimeError(f"{field} must be a list of strings.")
+
+    data.setdefault("assumptions", [])
+    data.setdefault("follow_up_questions", [])
     return data
 
 
