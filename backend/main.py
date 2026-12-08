@@ -1,9 +1,11 @@
 
 
+import json
+
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, inspect, text
 from jose import JWTError
 
 from agents.master_agent import understand_goal
@@ -25,6 +27,11 @@ app = FastAPI(
 )
 
 Base.metadata.create_all(bind=engine)
+
+# Add the workspace JSON column to existing SQLite databases without deleting data.
+if "workspace_data" not in {column["name"] for column in inspect(engine).get_columns("workspaces")}:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE workspaces ADD COLUMN workspace_data TEXT"))
 
 security = HTTPBearer()
 
@@ -133,7 +140,8 @@ def create_workspace(
     workspace = models.Workspace(
         title=goal[:80],
         goal=goal,
-        owner_id=current_user.id
+        owner_id=current_user.id,
+        workspace_data=json.dumps(result, ensure_ascii=False)
     )
 
     db.add(workspace)
@@ -160,7 +168,8 @@ def get_workspaces(
         {
             "id": workspace.id,
             "title": workspace.title,
-            "goal": workspace.goal
+            "goal": workspace.goal,
+            "workspace": json.loads(workspace.workspace_data) if workspace.workspace_data else None
         }
         for workspace in workspaces
     ]
