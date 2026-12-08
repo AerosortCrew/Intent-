@@ -37,13 +37,14 @@ def call_provider(provider, prompt):
             {
                 "role": "system",
                 "content": (
-                    "You are INTENT's Master Agent. Return valid JSON only. "
-                    "Never invent application IDs or claim an integration is connected."
+                    "You are INTENT's Master Agent. Design practical, personalised "
+                    "workspaces from user goals. Return valid JSON only. Never claim "
+                    "an application is connected unless the prompt says it is."
                 ),
             },
             {"role": "user", "content": prompt},
         ],
-        "temperature": 0.3,
+        "temperature": 0.2,
     }
 
     request = urllib.request.Request(
@@ -87,76 +88,27 @@ def call_provider(provider, prompt):
     return parsed
 
 
-def validate_workspace(result):
-    """Keep the generated plan tied to real catalogue entries."""
-    valid_apps = {app["id"]: app for app in APP_CATALOG}
+def _validate_workspace(data):
+    required = [
+        "workspace_title",
+        "project_type",
+        "summary",
+        "workspace_layout",
+        "workflows",
+        "first_steps",
+    ]
+    missing = [key for key in required if key not in data]
+    if missing:
+        raise RuntimeError("Workspace response is missing: " + ", ".join(missing))
 
-    groups = result.get("workflow_groups", [])
-    if not isinstance(groups, list):
-        groups = []
+    if not isinstance(data["workspace_layout"], dict):
+        raise RuntimeError("workspace_layout must be an object.")
+    if not isinstance(data["workspace_layout"].get("panels"), list):
+        raise RuntimeError("workspace_layout.panels must be a list.")
+    if not isinstance(data["workflows"], list) or not isinstance(data["first_steps"], list):
+        raise RuntimeError("workflows and first_steps must be lists.")
 
-    validated_groups = []
-    for group in groups:
-        if not isinstance(group, dict):
-            continue
-
-        raw_ids = group.get("app_ids", [])
-        if not isinstance(raw_ids, list):
-            raw_ids = []
-
-        app_ids = []
-        for app_id in raw_ids:
-            if isinstance(app_id, str) and app_id in valid_apps and app_id not in app_ids:
-                app_ids.append(app_id)
-
-        if not app_ids:
-            continue
-
-        validated_groups.append({
-            "name": str(group.get("name", "Workflow group"))[:80],
-            "purpose": str(group.get("purpose", ""))[:500],
-            "sequence": app_ids,
-            "app_ids": app_ids,
-            "handoff": str(group.get("handoff", ""))[:500],
-        })
-
-    result["workflow_groups"] = validated_groups
-
-    layout = result.get("layout", {})
-    if not isinstance(layout, dict):
-        layout = {}
-
-    allowed_modes = {"focus", "split", "grid", "project"}
-    mode = layout.get("mode", "project")
-    if not isinstance(mode, str) or mode not in allowed_modes:
-        mode = "project"
-
-    panels = layout.get("panels", [])
-    if not isinstance(panels, list):
-        panels = []
-
-    validated_panels = []
-    for panel in panels:
-        if not isinstance(panel, dict):
-            continue
-        app_id = panel.get("app_id")
-        if not isinstance(app_id, str) or app_id not in valid_apps:
-            continue
-        size = panel.get("size", "medium")
-        if not isinstance(size, str) or size not in {"small", "medium", "large"}:
-            size = "medium"
-        validated_panels.append({
-            "app_id": app_id,
-            "role": str(panel.get("role", ""))[:160],
-            "size": size,
-        })
-
-    result["layout"] = {
-        "mode": mode,
-        "panels": validated_panels,
-    }
-
-    return result
+    return data
 
 
 def understand_goal(goal: str):
@@ -165,11 +117,11 @@ def understand_goal(goal: str):
     if not goal:
         return {"error": "Please enter a goal."}
 
-    catalogue = [
+    available_apps = [
         {
-            "id": app["id"],
             "name": app["name"],
             "category": app["category"],
+            "connection_status": app["status"],
         }
         for app in APP_CATALOG
     ]
@@ -177,63 +129,92 @@ def understand_goal(goal: str):
     prompt = f"""
 You are the Master AI Agent of INTENT.
 
-INTENT is an AI-powered adaptive workspace that transforms a user's goal
-into a complete, personalised working environment.
+PRODUCT DEFINITION:
+"INTENT is an AI-powered adaptive workspace that transforms a user's goal
+into a complete, personalised working environment."
+
+Your job is to design the working environment, not merely answer the user's
+question or return a generic checklist.
 
 USER GOAL:
 {goal}
 
-AVAILABLE APPLICATION CATALOGUE:
-{json.dumps(catalogue, ensure_ascii=False)}
+APPLICATIONS CURRENTLY IN INTENT'S CATALOGUE:
+{json.dumps(available_apps, ensure_ascii=False)}
 
-Design a practical workspace for this goal. Select applications from DIFFERENT
-categories when that improves the result. Applications must have distinct,
-useful responsibilities. Do not select tools just because they are available.
-Do not invent app IDs. Do not assume an API is connected: recommend apps and
-describe handoffs, but do not claim actions have already been performed.
+DESIGN RULES:
+1. Understand the actual outcome the user wants.
+2. Create only the workspace panels that are useful for this goal.
+3. Select specialised applications that complement one another. They may
+   come from different categories. Do not force every category into a workspace.
+4. Create meaningful duos, trios or larger workflows when they improve the task.
+5. Give every selected application a distinct responsibility.
+6. Explain what information or file moves from one step/application to the next.
+7. Do not claim APIs, OAuth, MCP, or account connections are already configured.
+   The catalogue's connection_status is the only known status. Treat all other
+   integration methods as unverified proposals.
+8. Prefer free options, but never claim an API is free unless verified separately.
+9. Do not include Notion. INTENT will build its own documentation and knowledge
+   management capabilities.
+10. Make the layout adaptive: choose a sensible layout mode and arrange panels
+    according to the user's main activity.
+11. Keep the first version achievable. Avoid unnecessary tools and oversized groups.
+12. If important details are missing, state assumptions and ask a small number
+    of useful follow-up questions. Still generate a reasonable starting workspace.
 
-Return ONLY valid JSON in exactly this general structure:
+RETURN ONLY VALID JSON using exactly this structure:
 {{
-  "project_type": "short project category",
-  "summary": "what the user wants to achieve",
-  "sections": [
-    {{
-      "name": "workspace section",
-      "purpose": "what the user does here"
-    }}
-  ],
-  "workflow_groups": [
-    {{
-      "name": "meaningful duo, trio or multi-app group",
-      "purpose": "the shared outcome of this group",
-      "app_ids": ["valid-catalogue-id-1", "valid-catalogue-id-2"],
-      "handoff": "what information passes between the applications"
-    }}
-  ],
-  "layout": {{
-    "mode": "focus, split, grid or project",
+  "workspace_title": "short, useful title",
+  "project_type": "category of work",
+  "summary": "what the user is trying to achieve",
+  "workspace_layout": {{
+    "mode": "focus",
+    "description": "why this layout suits the task",
     "panels": [
       {{
-        "app_id": "valid-catalogue-id",
-        "role": "why this panel is needed",
-        "size": "small, medium or large"
+        "id": "stable-short-id",
+        "title": "panel title",
+        "purpose": "what the user does here",
+        "recommended_apps": [
+          {{
+            "name": "exact application name from the catalogue",
+            "role": "specific responsibility",
+            "reason": "why it is useful"
+          }}
+        ]
       }}
     ]
   }},
-  "recommended_tools": ["application names from the catalogue"],
-  "first_steps": ["clear first action", "next action", "next action"]
+  "workflows": [
+    {{
+      "name": "workflow name",
+      "goal": "what this workflow accomplishes",
+      "steps": [
+        {{
+          "order": 1,
+          "application": "exact catalogue application name",
+          "action": "what happens in this application",
+          "input_from_previous_step": "input or handoff; use none for first step",
+          "output": "what this step produces"
+        }}
+      ]
+    }}
+  ],
+  "first_steps": ["specific action the user can take"],
+  "assumptions": [],
+  "follow_up_questions": []
 }}
 
-Make the workspace adaptable: choose a layout that suits the goal, not a fixed
-layout for every user. Keep the number of applications and sections relevant.
-If a task needs only two applications, do not force a trio or larger group.
+Use only these layout modes: "focus", "split", "grid", or "flow".
+Return valid JSON with no Markdown fences and no extra commentary.
 """
 
     errors = []
 
     for provider in PROVIDERS:
         try:
-            return validate_workspace(call_provider(provider, prompt))
+            result = call_provider(provider, prompt)
+            return _validate_workspace(result)
         except Exception as error:
             errors.append(f"{provider['name']}: {str(error)}")
 
