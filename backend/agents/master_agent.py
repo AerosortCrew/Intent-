@@ -3,6 +3,8 @@ import os
 import urllib.error
 import urllib.request
 
+from integrations.app_catalog import APP_CATALOG
+
 
 PROVIDERS = [
     {
@@ -34,7 +36,10 @@ def call_provider(provider, prompt):
         "messages": [
             {
                 "role": "system",
-                "content": "You are INTENT's Master Agent. Return valid JSON only.",
+                "content": (
+                    "You are INTENT's Master Agent. Return valid JSON only. "
+                    "Never invent application IDs or claim an integration is connected."
+                ),
             },
             {"role": "user", "content": prompt},
         ],
@@ -82,41 +87,151 @@ def call_provider(provider, prompt):
     return parsed
 
 
+def validate_workspace(result):
+    """Keep the generated plan tied to real catalogue entries."""
+    valid_apps = {app["id"]: app for app in APP_CATALOG}
+
+    groups = result.get("workflow_groups", [])
+    if not isinstance(groups, list):
+        groups = []
+
+    validated_groups = []
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+
+        raw_ids = group.get("app_ids", [])
+        if not isinstance(raw_ids, list):
+            raw_ids = []
+
+        app_ids = []
+        for app_id in raw_ids:
+            if isinstance(app_id, str) and app_id in valid_apps and app_id not in app_ids:
+                app_ids.append(app_id)
+
+        if not app_ids:
+            continue
+
+        validated_groups.append({
+            "name": str(group.get("name", "Workflow group"))[:80],
+            "purpose": str(group.get("purpose", ""))[:500],
+            "sequence": app_ids,
+            "app_ids": app_ids,
+            "handoff": str(group.get("handoff", ""))[:500],
+        })
+
+    result["workflow_groups"] = validated_groups
+
+    layout = result.get("layout", {})
+    if not isinstance(layout, dict):
+        layout = {}
+
+    allowed_modes = {"focus", "split", "grid", "project"}
+    mode = layout.get("mode", "project")
+    if mode not in allowed_modes:
+        mode = "project"
+
+    panels = layout.get("panels", [])
+    if not isinstance(panels, list):
+        panels = []
+
+    validated_panels = []
+    for panel in panels:
+        if not isinstance(panel, dict):
+            continue
+        app_id = panel.get("app_id")
+        if app_id not in valid_apps:
+            continue
+        validated_panels.append({
+            "app_id": app_id,
+            "role": str(panel.get("role", ""))[:160],
+            "size": panel.get("size", "medium")
+            if panel.get("size") in {"small", "medium", "large"} else "medium",
+        })
+
+    result["layout"] = {
+        "mode": mode,
+        "panels": validated_panels,
+    }
+
+    return result
+
+
 def understand_goal(goal: str):
     goal = goal.strip()
 
     if not goal:
         return {"error": "Please enter a goal."}
 
+    catalogue = [
+        {
+            "id": app["id"],
+            "name": app["name"],
+            "category": app["category"],
+        }
+        for app in APP_CATALOG
+    ]
+
     prompt = f"""
-You are the Master AI Agent of INTENT, an adaptive workspace.
+You are the Master AI Agent of INTENT.
 
-Understand the user's goal and design a useful workspace.
+INTENT is an AI-powered adaptive workspace that transforms a user's goal
+into a complete, personalised working environment.
 
-User goal: {goal}
+USER GOAL:
+{goal}
 
-Return ONLY valid JSON with this structure:
+AVAILABLE APPLICATION CATALOGUE:
+{json.dumps(catalogue, ensure_ascii=False)}
+
+Design a practical workspace for this goal. Select applications from DIFFERENT
+categories when that improves the result. Applications must have distinct,
+useful responsibilities. Do not select tools just because they are available.
+Do not invent app IDs. Do not assume an API is connected: recommend apps and
+describe handoffs, but do not claim actions have already been performed.
+
+Return ONLY valid JSON in exactly this general structure:
 {{
-    "project_type": "short project category",
-    "summary": "what the user wants to achieve",
-    "sections": [
-        {{
-            "name": "section name",
-            "purpose": "what the section is for"
-        }}
-    ],
-    "recommended_tools": ["tool names"],
-    "first_steps": ["step 1", "step 2", "step 3"]
+  "project_type": "short project category",
+  "summary": "what the user wants to achieve",
+  "sections": [
+    {{
+      "name": "workspace section",
+      "purpose": "what the user does here"
+    }}
+  ],
+  "workflow_groups": [
+    {{
+      "name": "meaningful duo, trio or multi-app group",
+      "purpose": "the shared outcome of this group",
+      "app_ids": ["valid-catalogue-id-1", "valid-catalogue-id-2"],
+      "handoff": "what information passes between the applications"
+    }}
+  ],
+  "layout": {{
+    "mode": "focus, split, grid or project",
+    "panels": [
+      {{
+        "app_id": "valid-catalogue-id",
+        "role": "why this panel is needed",
+        "size": "small, medium or large"
+      }}
+    ]
+  }},
+  "recommended_tools": ["application names from the catalogue"],
+  "first_steps": ["clear first action", "next action", "next action"]
 }}
 
-Choose only sections and tools relevant to the user's goal.
+Make the workspace adaptable: choose a layout that suits the goal, not a fixed
+layout for every user. Keep the number of applications and sections relevant.
+If a task needs only two applications, do not force a trio or larger group.
 """
 
     errors = []
 
     for provider in PROVIDERS:
         try:
-            return call_provider(provider, prompt)
+            return validate_workspace(call_provider(provider, prompt))
         except Exception as error:
             errors.append(f"{provider['name']}: {str(error)}")
 
