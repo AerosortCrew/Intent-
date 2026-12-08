@@ -21,3 +21,5 @@ class UserResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class GoalRequest(BaseModel):
+    goal: str = Field(min_length=5, max_length=2000)
