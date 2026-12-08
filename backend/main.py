@@ -7,6 +7,7 @@ from sqlalchemy import or_
 from jose import JWTError
 
 from agents.master_agent import understand_goal
+from integrations.app_catalog import APP_CATALOG, APP_CATEGORIES
 from database.database import engine, Base, get_db
 from database import models
 from auth import (
@@ -26,6 +27,18 @@ app = FastAPI(
 Base.metadata.create_all(bind=engine)
 
 security = HTTPBearer()
+
+
+
+
+@app.get("/apps")
+def get_apps():
+    """Return INTENT's application directory grouped by category."""
+    return {
+        "total": len(APP_CATALOG),
+        "categories": APP_CATEGORIES,
+        "applications": APP_CATALOG
+    }
 
 
 @app.get("/")
