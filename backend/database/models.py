@@ -26,3 +26,4 @@ class Workspace(Base):
     owner_id = Column(Integer, ForeignKey("users.id"))
 
     owner = relationship("User", back_populates="workspaces")
+    workspace_data = Column(Text, nullable=True)
