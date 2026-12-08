@@ -128,7 +128,7 @@ def validate_workspace(result):
 
     allowed_modes = {"focus", "split", "grid", "project"}
     mode = layout.get("mode", "project")
-    if mode not in allowed_modes:
+    if not isinstance(mode, str) or mode not in allowed_modes:
         mode = "project"
 
     panels = layout.get("panels", [])
@@ -140,13 +140,15 @@ def validate_workspace(result):
         if not isinstance(panel, dict):
             continue
         app_id = panel.get("app_id")
-        if app_id not in valid_apps:
+        if not isinstance(app_id, str) or app_id not in valid_apps:
             continue
+        size = panel.get("size", "medium")
+        if not isinstance(size, str) or size not in {"small", "medium", "large"}:
+            size = "medium"
         validated_panels.append({
             "app_id": app_id,
             "role": str(panel.get("role", ""))[:160],
-            "size": panel.get("size", "medium")
-            if panel.get("size") in {"small", "medium", "large"} else "medium",
+            "size": size,
         })
 
     result["layout"] = {
