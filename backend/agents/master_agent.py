@@ -1,8 +1,7 @@
-
 import json
 import os
-import urllib.request
 import urllib.error
+import urllib.request
 
 
 PROVIDERS = [
@@ -11,15 +10,15 @@ PROVIDERS = [
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "key": "OPENROUTER_API_KEY",
         "model": "OPENROUTER_MODEL",
-        "default_model": "openai/gpt-oss-120b"
+        "default_model": "openai/gpt-oss-120b",
     },
     {
         "name": "Groq",
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "key": "GROQ_API_KEY",
         "model": "GROQ_MODEL",
-        "default_model": "openai/gpt-oss-120b"
-    }
+        "default_model": "openai/gpt-oss-120b",
+    },
 ]
 
 
@@ -35,14 +34,11 @@ def call_provider(provider, prompt):
         "messages": [
             {
                 "role": "system",
-                "content": "You are INTENT's Master Agent. Return valid JSON only."
+                "content": "You are INTENT's Master Agent. Return valid JSON only.",
             },
-            {
-                "role": "user",
-                "content": prompt
-            }
+            {"role": "user", "content": prompt},
         ],
-        "temperature": 0.3
+        "temperature": 0.3,
     }
 
     request = urllib.request.Request(
@@ -50,25 +46,40 @@ def call_provider(provider, prompt):
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
         },
-        method="POST"
+        method="POST",
     )
 
- try:
+    try:
         with urllib.request.urlopen(request, timeout=60) as response:
             result = json.loads(response.read().decode("utf-8"))
- except urllib.error.HTTPError as error:
-        details = error.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        details = error.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"HTTP {error.code}: {details}") from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"Network error: {error.reason}") from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise RuntimeError("The provider returned an invalid response.") from error
 
-    answer = result["choices"][0]["message"]["content"].strip()
+    try:
+        answer = result["choices"][0]["message"]["content"].strip()
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        raise RuntimeError("The provider response did not contain a valid answer.") from error
 
     if answer.startswith("```"):
         answer = answer.split("\n", 1)[-1]
         answer = answer.rsplit("```", 1)[0].strip()
 
-    return json.loads(answer)
+    try:
+        parsed = json.loads(answer)
+    except json.JSONDecodeError as error:
+        raise RuntimeError("The Master Agent returned invalid JSON.") from error
+
+    if not isinstance(parsed, dict):
+        raise RuntimeError("The Master Agent response must be a JSON object.")
+
+    return parsed
 
 
 def understand_goal(goal: str):
@@ -106,11 +117,7 @@ Choose only sections and tools relevant to the user's goal.
     for provider in PROVIDERS:
         try:
             return call_provider(provider, prompt)
-
         except Exception as error:
             errors.append(f"{provider['name']}: {str(error)}")
 
-    return {
-        "error": "All AI providers failed. " + " | ".join(errors)
-    }
-
+    return {"error": "All AI providers failed. " + " | ".join(errors)}
