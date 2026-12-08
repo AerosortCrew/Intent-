@@ -16,7 +16,7 @@ from auth import (
     create_access_token,
     decode_access_token
 )
-from schemas import UserRegister, UserLogin, UserResponse
+from schemas import UserRegister, UserLogin, UserResponse, GoalRequest
 
 app = FastAPI(
     title="INTENT API",
@@ -116,11 +116,11 @@ def get_profile(current_user: models.User = Depends(get_current_user)):
 
 @app.post("/create-workspace")
 def create_workspace(
-    request: dict,
+    request: GoalRequest,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    goal = request.get("goal", "").strip()
+    goal = request.goal.strip()
 
     if not goal:
         raise HTTPException(status_code=400, detail="Please enter a goal")
