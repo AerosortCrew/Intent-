@@ -1,0 +1,66 @@
+"""Central directory of applications available inside INTENT.
+
+These entries are launch links, not claims of authenticated API integration.
+Deeper integrations should be implemented separately and only with user consent.
+"""
+
+APP_CATALOG = [
+    # Research
+    {"id": "google-search", "name": "Google Search", "category": "Research", "url": "https://www.google.com/search", "connection": "Web link", "status": "Link available"},
+    {"id": "wikipedia", "name": "Wikipedia", "category": "Research", "url": "https://www.wikipedia.org/", "connection": "MediaWiki API possible", "status": "Link available; API integration planned"},
+    {"id": "google-scholar", "name": "Google Scholar", "category": "Research", "url": "https://scholar.google.com/", "connection": "Web link", "status": "Link available"},
+
+    # Ideas and AI
+    {"id": "chatgpt", "name": "ChatGPT", "category": "Ideas & AI", "url": "https://chatgpt.com/", "connection": "Web link / API where separately configured", "status": "Link available"},
+    {"id": "claude", "name": "Claude", "category": "Ideas & AI", "url": "https://claude.ai/", "connection": "Web link / API where separately configured", "status": "Link available"},
+    {"id": "google-gemini", "name": "Google Gemini", "category": "Ideas & AI", "url": "https://gemini.google.com/", "connection": "Web link / API where separately configured", "status": "Link available"},
+
+    # Presentations
+    {"id": "powerpoint", "name": "Microsoft PowerPoint", "category": "Presentations", "url": "https://www.microsoft365.com/launch/powerpoint", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
+    {"id": "google-slides", "name": "Google Slides", "category": "Presentations", "url": "https://slides.google.com/", "connection": "Google Slides API", "status": "Link available; API integration planned"},
+    {"id": "gamma", "name": "Gamma", "category": "Presentations", "url": "https://gamma.app/", "connection": "Web link / supported integrations", "status": "Link available"},
+
+    # Documentation
+    {"id": "word", "name": "Microsoft Word", "category": "Documentation", "url": "https://www.microsoft365.com/launch/word", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
+    {"id": "google-docs", "name": "Google Docs", "category": "Documentation", "url": "https://docs.google.com/", "connection": "Google Docs API", "status": "Link available; API integration planned"},
+    {"id": "notion", "name": "Notion", "category": "Documentation", "url": "https://www.notion.so/", "connection": "Notion API", "status": "Link available; API integration planned"},
+
+    # Programming
+    {"id": "github", "name": "GitHub", "category": "Programming", "url": "https://github.com/", "connection": "GitHub API / OAuth", "status": "Link available; connector connected in ChatGPT"},
+    {"id": "replit", "name": "Replit", "category": "Programming", "url": "https://replit.com/", "connection": "Web link / supported integrations", "status": "Link available"},
+    {"id": "stackblitz", "name": "StackBlitz", "category": "Programming", "url": "https://stackblitz.com/", "connection": "Web link / supported integrations", "status": "Link available"},
+    {"id": "emergent", "name": "Emergent", "category": "Programming", "url": "https://emergent.sh/", "connection": "Web link", "status": "Link available"},
+
+    # Creative
+    {"id": "canva", "name": "Canva", "category": "Creative", "url": "https://www.canva.com/", "connection": "Web link / supported Canva integrations", "status": "Link available"},
+    {"id": "adobe-express", "name": "Adobe Express", "category": "Creative", "url": "https://www.adobe.com/express/", "connection": "Web link / supported integrations", "status": "Link available"},
+    {"id": "figma", "name": "Figma", "category": "Creative", "url": "https://www.figma.com/", "connection": "Figma API", "status": "Link available; API integration planned"},
+
+    # Storage
+    {"id": "google-drive", "name": "Google Drive", "category": "Storage", "url": "https://drive.google.com/", "connection": "Google Drive API / OAuth", "status": "Link available; API integration planned"},
+    {"id": "dropbox", "name": "Dropbox", "category": "Storage", "url": "https://www.dropbox.com/", "connection": "Dropbox API / OAuth", "status": "Link available; API integration planned"},
+    {"id": "onedrive", "name": "Microsoft OneDrive", "category": "Storage", "url": "https://onedrive.live.com/", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
+
+    # Communication
+    {"id": "gmail", "name": "Gmail", "category": "Communication", "url": "https://mail.google.com/", "connection": "Gmail API / OAuth", "status": "Link available; API integration planned"},
+    {"id": "slack", "name": "Slack", "category": "Communication", "url": "https://slack.com/", "connection": "Slack API / OAuth", "status": "Link available; API integration planned"},
+    {"id": "microsoft-teams", "name": "Microsoft Teams", "category": "Communication", "url": "https://www.microsoft.com/microsoft-teams/", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
+    {"id": "tuta-mail", "name": "Tuta Mail", "category": "Communication", "url": "https://tuta.com/", "connection": "Web link", "status": "Link available; no public API integration configured"},
+
+    # Learning
+    {"id": "ncert-epathshala", "name": "NCERT / ePathshala", "category": "Learning", "url": "https://epathshala.nic.in/", "connection": "Educational resource links", "status": "Link available"},
+    {"id": "coursera", "name": "Coursera", "category": "Learning", "url": "https://www.coursera.org/", "connection": "Web link / supported integrations", "status": "Link available"},
+    {"id": "youtube", "name": "YouTube", "category": "Learning", "url": "https://www.youtube.com/", "connection": "YouTube Data API", "status": "Link available; API integration planned"},
+]
+
+APP_CATEGORIES = [
+    "Research",
+    "Ideas & AI",
+    "Presentations",
+    "Documentation",
+    "Programming",
+    "Creative",
+    "Storage",
+    "Communication",
+    "Learning",
+]
