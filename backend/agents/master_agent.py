@@ -236,12 +236,12 @@ DESIGN RULES:
    not_connected apps when useful; clearly identify that the user must open or set
    them up manually. Never imply that a web link transfers data between apps.
 10. Prefer free options, but never claim an API is free unless verified separately.
-9. Do not include Notion. INTENT will build its own documentation and knowledge
-   management capabilities.
-10. Make the layout adaptive: choose a sensible layout mode and arrange panels
+11. Do not include Notion. INTENT will build its own documentation and knowledge
+    management capabilities.
+12. Make the layout adaptive: choose a sensible layout mode and arrange panels
     according to the user's main activity.
-11. Keep the first version achievable. Avoid unnecessary tools and oversized groups.
-12. If important details are missing, state assumptions and ask a small number
+13. Keep the first version achievable. Avoid unnecessary tools and oversized groups.
+14. If important details are missing, state assumptions and ask a small number
     of useful follow-up questions. Still generate a reasonable starting workspace.
 
 RETURN ONLY VALID JSON using exactly this structure:
@@ -296,7 +296,23 @@ Return valid JSON with no Markdown fences and no extra commentary.
     for provider in PROVIDERS:
         try:
             result = call_provider(provider, prompt)
-            return _validate_workspace(result)
+            validated = _validate_workspace(result)
+
+            # Attach authoritative per-user access state after AI validation.
+            # This prevents the model from inventing or misreporting connections.
+            app_by_name = {app["name"]: app for app in APP_CATALOG}
+            for panel in validated["workspace_layout"]["panels"]:
+                for recommendation in panel["recommended_apps"]:
+                    catalogue_app = app_by_name[recommendation["name"]]
+                    saved_state = user_app_connections.get(catalogue_app["id"], {})
+                    recommendation["user_access_status"] = saved_state.get(
+                        "status", "not_connected"
+                    )
+                    recommendation["user_connection_method"] = saved_state.get(
+                        "connection_method"
+                    )
+
+            return validated
         except Exception as error:
             errors.append(f"{provider['name']}: {str(error)}")
 
