@@ -1,5 +1,3 @@
-
-
 import json
 
 from fastapi import FastAPI, Depends, HTTPException
@@ -34,8 +32,6 @@ if "workspace_data" not in {column["name"] for column in inspect(engine).get_col
         connection.execute(text("ALTER TABLE workspaces ADD COLUMN workspace_data TEXT"))
 
 security = HTTPBearer()
-
-
 
 
 @app.get("/apps")
@@ -114,6 +110,102 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="User not found")
 
     return user
+
+
+@app.get("/app-connections")
+def get_app_connections(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Return the app directory with this user's saved access states."""
+    saved_connections = db.query(models.AppConnection).filter(
+        models.AppConnection.user_id == current_user.id
+    ).all()
+    saved_by_app_id = {item.app_id: item for item in saved_connections}
+
+    applications = []
+    for app_info in APP_CATALOG:
+        saved = saved_by_app_id.get(app_info["id"])
+        applications.append({
+            **app_info,
+            "connection_status": saved.status if saved else "not_connected",
+            "connection_method": saved.connection_method if saved else None,
+            "account_label": saved.account_label if saved else None
+        })
+
+    return {
+        "total": len(applications),
+        "applications": applications
+    }
+
+
+@app.post("/app-connections/{app_id}/manual")
+def set_manual_app_access(
+    app_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Record that the user intends to access this app manually.
+
+    This does not sign in to the external app or create an API connection.
+    """
+    app_info = next((item for item in APP_CATALOG if item["id"] == app_id), None)
+    if app_info is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    saved = db.query(models.AppConnection).filter(
+        models.AppConnection.user_id == current_user.id,
+        models.AppConnection.app_id == app_id
+    ).first()
+
+    if saved is None:
+        saved = models.AppConnection(
+            user_id=current_user.id,
+            app_id=app_id,
+            status="manual_only",
+            connection_method="manual"
+        )
+        db.add(saved)
+    else:
+        saved.status = "manual_only"
+        saved.connection_method = "manual"
+        saved.account_label = None
+
+    db.commit()
+    db.refresh(saved)
+
+    return {
+        "app_id": app_id,
+        "app_name": app_info["name"],
+        "connection_status": saved.status,
+        "connection_method": saved.connection_method,
+        "message": "Manual access preference saved. This does not authenticate or connect your external account."
+    }
+
+
+@app.delete("/app-connections/{app_id}")
+def remove_app_access_record(
+    app_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Remove this user's saved registry record for an application."""
+    saved = db.query(models.AppConnection).filter(
+        models.AppConnection.user_id == current_user.id,
+        models.AppConnection.app_id == app_id
+    ).first()
+
+    if saved is None:
+        raise HTTPException(status_code=404, detail="No saved app access record found")
+
+    db.delete(saved)
+    db.commit()
+
+    return {
+        "app_id": app_id,
+        "connection_status": "not_connected",
+        "message": "Saved app access record removed."
+    }
 
 
 @app.get("/me", response_model=UserResponse)
