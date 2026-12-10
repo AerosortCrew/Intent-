@@ -1,5 +1,4 @@
-
-from sqlalchemy import Column, Integer, String, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from database.database import Base
@@ -14,6 +13,7 @@ class User(Base):
     hashed_password = Column(String, nullable=False)
 
     workspaces = relationship("Workspace", back_populates="owner")
+    app_connections = relationship("AppConnection", back_populates="user", cascade="all, delete-orphan")
 
 
 class Workspace(Base):
@@ -27,3 +27,24 @@ class Workspace(Base):
 
     owner = relationship("User", back_populates="workspaces")
     workspace_data = Column(Text, nullable=True)
+
+
+class AppConnection(Base):
+    """Per-user registry record for an application's access state.
+
+    This table stores connection metadata only. It must never store OAuth
+    access tokens, refresh tokens, API keys, or passwords.
+    """
+    __tablename__ = "app_connections"
+    __table_args__ = (
+        UniqueConstraint("user_id", "app_id", name="uq_user_app_connection"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    app_id = Column(String, nullable=False, index=True)
+    status = Column(String, nullable=False, default="manual_only")
+    connection_method = Column(String, nullable=False, default="manual")
+    account_label = Column(String, nullable=True)
+
+    user = relationship("User", back_populates="app_connections")
