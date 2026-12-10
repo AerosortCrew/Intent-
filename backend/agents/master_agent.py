@@ -176,17 +176,26 @@ def _validate_workspace(data):
     return data
 
 
-def understand_goal(goal: str):
+def understand_goal(goal: str, user_app_connections=None):
     goal = goal.strip()
 
     if not goal:
         return {"error": "Please enter a goal."}
 
+    user_app_connections = user_app_connections or {}
+
     available_apps = [
         {
+            "id": app["id"],
             "name": app["name"],
             "category": app["category"],
-            "connection_status": app["status"],
+            "catalogue_status": app["status"],
+            "user_access_status": user_app_connections.get(
+                app["id"], {}
+            ).get("status", "not_connected"),
+            "user_connection_method": user_app_connections.get(
+                app["id"], {}
+            ).get("connection_method"),
         }
         for app in APP_CATALOG
     ]
@@ -215,10 +224,18 @@ DESIGN RULES:
 4. Create meaningful duos, trios or larger workflows when they improve the task.
 5. Give every selected application a distinct responsibility.
 6. Explain what information or file moves from one step/application to the next.
-7. Do not claim APIs, OAuth, MCP, or account connections are already configured.
-   The catalogue's connection_status is the only known status. Treat all other
-   integration methods as unverified proposals.
-8. Prefer free options, but never claim an API is free unless verified separately.
+7. Use user_access_status and user_connection_method as the signed-in user's
+   saved access preferences. "manual_only" means the user intends to open the app
+   themselves; it does NOT mean the external account is authenticated. "not_connected"
+   means no access preference is saved. The catalogue_status describes catalogue
+   capabilities only, not the user's account connection.
+8. Never claim APIs, OAuth, MCP, or external account connections are configured
+   unless an actual integration explicitly confirms this. Treat integration methods
+   as proposals until implemented and authorized by the user.
+9. Prefer apps marked manual_only when they suit the task, but you may recommend
+   not_connected apps when useful; clearly identify that the user must open or set
+   them up manually. Never imply that a web link transfers data between apps.
+10. Prefer free options, but never claim an API is free unless verified separately.
 9. Do not include Notion. INTENT will build its own documentation and knowledge
    management capabilities.
 10. Make the layout adaptive: choose a sensible layout mode and arrange panels
