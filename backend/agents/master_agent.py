@@ -12,7 +12,7 @@ PROVIDERS = [
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "key": "OPENROUTER_API_KEY",
         "model": "OPENROUTER_MODEL",
-        "default_model": "openai/gpt-oss-120b",
+        "default_model": "openrouter/free",
     },
     {
         "name": "Groq",
