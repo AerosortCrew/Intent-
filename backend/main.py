@@ -224,7 +224,18 @@ def create_workspace(
     if not goal:
         raise HTTPException(status_code=400, detail="Please enter a goal")
 
-    result = understand_goal(goal)
+    saved_connections = db.query(models.AppConnection).filter(
+        models.AppConnection.user_id == current_user.id
+    ).all()
+    user_app_connections = {
+        item.app_id: {
+            "status": item.status,
+            "connection_method": item.connection_method
+        }
+        for item in saved_connections
+    }
+
+    result = understand_goal(goal, user_app_connections=user_app_connections)
 
     if "error" in result:
         raise HTTPException(status_code=502, detail=result["error"])
