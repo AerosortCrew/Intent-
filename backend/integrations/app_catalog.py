@@ -33,7 +33,7 @@ APP_CATALOG = [
     # Programming
     {"id":"stack-exchange","name":"Stack Exchange","category":"Programming","url":"https://stackexchange.com/","connection":"Public Stack Exchange API connected to Master Agent (read-only)","status":"Master Agent can search public Stack Overflow questions"},
     {"id":"hacker-news","name":"Hacker News","category":"Programming","url":"https://news.ycombinator.com/","connection":"Public Algolia search API connected to Master Agent (read-only)","status":"Master Agent can search public technology stories"},
-    {"id": "github", "name": "GitHub", "category": "Programming", "url": "https://github.com/", "connection": "Public repository search API connected to Master Agent (read-only)", "status": "Master Agent can search public repositories; private account actions are not connected"},
+    {"id": "github", "name": "GitHub", "category": "Programming", "url": "https://github.com/", "connection": "Public GitHub REST API connected to Master Agent (read-only)", "status": "Master Agent can search public repositories, read public repository details and READMEs; private account actions are not connected"},
     {"id": "replit", "name": "Replit", "category": "Programming", "url": "https://replit.com/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id": "stackblitz", "name": "StackBlitz", "category": "Programming", "url": "https://stackblitz.com/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id": "emergent", "name": "Emergent", "category": "Programming", "url": "https://emergent.sh/", "connection": "Web link", "status": "Link available"},
