@@ -505,32 +505,84 @@ def _direct_intent_action(message: str):
     return "chat_response"
 
 
-def _direct_external_search(message: str):
-    """Recognise explicit public-search requests without invoking an AI planner."""
+def _extract_research_query(message: str, workspace_goal: str = "", conversation_context: str = ""):
+    """Turn a research instruction into a topic, using workspace context for references."""
+    import re
+
+    raw = (message or "").strip()
+    lowered = raw.lower()
+
+    # Resolve references such as "this topic" from the workspace's original goal.
+    vague_reference = any(phrase in lowered for phrase in (
+        "this topic", "the topic", "this subject", "the subject",
+        "this project", "the project", "this idea", "the idea",
+    ))
+    if vague_reference:
+        goal = (workspace_goal or "").strip()
+        if goal and goal.lower() not in {"not supplied", "none", "unknown"}:
+            return goal[:500]
+
+        # If the workspace goal is unavailable, use the most recent prior user
+        # message as context rather than searching the vague instruction itself.
+        prior_user_messages = re.findall(
+            r"(?:^|\\n)user:\\s*(.+?)(?=\\n(?:user|assistant):|$)",
+            conversation_context or "",
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if prior_user_messages:
+            return prior_user_messages[-1].strip()[:500]
+        return ""
+
+    # Remove the instruction wrapper and common requests that are not the topic.
+    query = re.sub(
+        r"^\\s*(?:please\\s+)?(?:research|search(?:\\s+for)?|look\\s+up|find\\s+(?:sources|information|papers)\\s+(?:about|on|for)?)\\s*",
+        "",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    query = re.split(
+        r",\\s*(?:suggest|recommend|give|create|make|prepare|provide|and then)\\b|"
+        r"\\b(?:and\\s+then\\s+)?(?:suggest|recommend)\\s+the\\s+best\\s+approach\\b|"
+        r"\\bcreate\\s+a\\s+step[- ]by[- ]step\\b",
+        query,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+    query = re.sub(r"\\s+", " ", query).strip(" .,:;!?")
+    if query.lower() in {"this", "that", "this topic", "the topic", "this subject", "the subject"}:
+        return (workspace_goal or "").strip()[:500]
+    return query[:500]
+
+
+def _direct_external_search(message: str, workspace_goal: str = "", conversation_context: str = ""):
+    """Recognise public-search requests and extract the topic, not the instruction."""
     text = message.lower()
     search_intent = any(word in text for word in ("search", "find sources", "look up", "research"))
     if not search_intent:
         return None
 
-    if "wikipedia" in text:
-        return ("wikipedia", "search")
-    if "arxiv" in text or "preprint" in text:
-        return ("arxiv", "search_papers")
-    if "openalex" in text or "academic paper" in text or "scholarly" in text:
-        return ("openalex", "search_works")
-    if "crossref" in text or "publication" in text or "doi" in text:
-        return ("crossref", "search_publications")
-    if "github" in text and any(word in text for word in ("repository", "repositories", "repo", "project")):
-        return ("github", "search_repositories")
-    if "youtube" in text and any(word in text for word in ("video", "videos")):
-        return ("youtube", "search_videos")
-    if "book" in text and ("search" in text or "find" in text):
-        return ("open-library", "search_books")
+    query = _extract_research_query(message, workspace_goal, conversation_context)
+    if not query:
+        return None
 
-    # Generic research requests use the academic works index; the user can
-    # name a preferred source (Wikipedia, arXiv, etc.) to choose another tool.
+    if "wikipedia" in text:
+        return ("wikipedia", "search", query)
+    if "arxiv" in text or "preprint" in text:
+        return ("arxiv", "search_papers", query)
+    if "openalex" in text or "academic paper" in text or "scholarly" in text:
+        return ("openalex", "search_works", query)
+    if "crossref" in text or "publication" in text or "doi" in text:
+        return ("crossref", "search_publications", query)
+    if "github" in text and any(word in text for word in ("repository", "repositories", "repo", "project")):
+        return ("github", "search_repositories", query)
+    if "youtube" in text and any(word in text for word in ("video", "videos")):
+        return ("youtube", "search_videos", query)
+    if "book" in text and ("search" in text or "find" in text):
+        return ("open-library", "search_books", query)
+
+    # Generic research requests use the academic works index.
     if "research" in text or "find sources" in text:
-        return ("openalex", "search_works")
+        return ("openalex", "search_works", query)
     return None
 
 
@@ -552,15 +604,19 @@ def understand_workflow(message: str, conversation_context: str = "", workspace_
 
     # Most chat messages need only one model call: the final INTENT response.
     if not explicit_multi_app:
-        external = _direct_external_search(message)
+        external = _direct_external_search(
+            message,
+            workspace_goal=workspace_goal,
+            conversation_context=conversation_context,
+        )
         if external:
-            app_id, action = external
+            app_id, action, research_query = external
             return {
                 "steps": [{
                     "app_id": app_id,
                     "action": action,
-                    "query": message[:5000],
-                    "purpose": "Search public sources requested by the user.",
+                    "query": research_query,
+                    "purpose": "Search public sources for the extracted topic, using workspace context for references.",
                 }],
                 "reason": "Direct public search; no separate AI workflow-planning call was needed.",
                 "provider": "deterministic_router",
