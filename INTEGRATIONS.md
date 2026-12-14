@@ -83,3 +83,10 @@ Install the multipart dependency after pulling these changes:
 ```bash
 pip install -r requirements.txt
 ```
+
+
+## Projects and multiple chats
+
+INTENT Projects group multiple independent workspaces (each workspace has its own saved chat history). Create a project with `POST /projects` using `{"name":"Science Fair","instructions":"Use clear explanations and cite sources."}`. List projects with `GET /projects`. Update the project name or shared instructions with `PATCH /projects/{project_id}`. Attach an existing workspace/chat with `POST /projects/{project_id}/workspaces/{workspace_id}`; detach it with `DELETE /projects/{project_id}/workspaces/{workspace_id}`.
+
+Project instructions are added to the Master Agent context for messages in every workspace attached to that project. Workspace chat history and uploaded files remain scoped to their individual workspace. Creating a workspace while a project is selected in the frontend automatically adds the new chat/workspace to that project. All project and workspace endpoints enforce ownership using the signed-in user.
