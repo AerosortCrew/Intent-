@@ -47,6 +47,17 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
   <aside class="chat-sidebar">
     <div class="chat-brand">INT<span>ENT</span></div>
     <button id="newWorkspaceChatBtn" type="button">＋ New workspace</button>
+    <h3>Projects</h3>
+    <label for="projectName">New project name</label>
+    <input id="projectName" type="text" placeholder="e.g. Science Fair">
+    <label for="projectInstructions">Project instructions (shared by its chats)</label>
+    <textarea id="projectInstructions" style="min-height:76px" placeholder="Goals, rules, preferred style or background context…"></textarea>
+    <button id="createProjectBtn" type="button">＋ Create project</button>
+    <div id="projectStatus" class="muted" style="margin-top:8px"></div>
+    <label for="projectSelect">Add current chat to project</label>
+    <select id="projectSelect" style="width:100%;padding:10px;border-radius:9px;background:#0c1427;color:var(--text);border:1px solid var(--line)"><option value="">Choose a project</option></select>
+    <button id="addToProjectBtn" type="button" disabled>Add current workspace</button>
+    <div id="projectItems" class="muted" style="margin-top:10px">No projects loaded.</div>
     <h3>Workspace history</h3>
     <div id="savedWorkspaceItems" class="muted">Sign in to load your workspaces.</div>
     <div class="section">
@@ -176,7 +187,7 @@ async function signIn(){
   const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    saveSession(data.access_token); $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus(); loadSavedWorkspaces();
+    saveSession(data.access_token); $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus(); loadSavedWorkspaces(); loadProjects();
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
@@ -191,7 +202,7 @@ async function restoreSession(){
     $("createBtn").disabled=false; $("commandBtn").disabled=false;
     $("loginStatus").textContent="Welcome back, "+(me.username||"").toString()+". You are still signed in.";
     $("logoutBtn").classList.remove("hidden");
-    await refreshGoogleStatus(); await loadSavedWorkspaces();
+    await refreshGoogleStatus(); await loadSavedWorkspaces(); await loadProjects();
   } catch(error) { clearSavedSession("Please sign in again: "+error.message); }
 }
 $("loginBtn").addEventListener("click",signIn);
@@ -233,11 +244,59 @@ $("commandBtn").addEventListener("click",async()=>{
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
   const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
-  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("activeWorkspaceTitle").textContent=data.result.workspace_title||"INTENT Assistant";$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadWorkspaceFiles();await loadSavedWorkspaces();$("chatInput").focus()}
+  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("activeWorkspaceTitle").textContent=data.result.workspace_title||"INTENT Assistant";$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadWorkspaceFiles();await loadSavedWorkspaces();await loadProjects();$("addToProjectBtn").disabled=!$("projectSelect").value;$("chatInput").focus()}
   catch(e){$("output").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent="Generate my workspace"}
 });
 
+
+async function loadProjects(){
+  if(!token)return;
+  const select=$("projectSelect"), host=$("projectItems");
+  try{
+    const projects=await api("/projects");
+    const previous=select.value;
+    select.innerHTML='<option value="">Choose a project</option>';
+    host.innerHTML="";
+    if(!projects.length){host.textContent="No projects yet. Create one above.";return}
+    projects.forEach(project=>{
+      const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);
+      const card=document.createElement("article");card.className="panel";card.style.marginTop="9px";
+      const title=document.createElement("strong");title.textContent=project.name;card.appendChild(title);
+      const count=document.createElement("p");count.className="muted";count.textContent=project.workspaces.length+" chats/workspaces";card.appendChild(count);
+      project.workspaces.forEach(item=>{
+        const open=document.createElement("button");open.type="button";open.className="saved-workspace-btn";open.textContent="↳ "+(item.title||item.goal||"Chat");
+        open.addEventListener("click",async()=>{const all=await api("/workspaces");const match=all.find(w=>w.id===item.id);if(match)openSavedWorkspace(match)});
+        card.appendChild(open);
+      });
+      host.appendChild(card);
+    });
+    if(previous)select.value=previous;
+  }catch(error){host.textContent="Could not load projects: "+error.message}
+}
+$("createProjectBtn").addEventListener("click",async()=>{
+  const name=$("projectName").value.trim(), instructions=$("projectInstructions").value.trim();
+  if(name.length<2){$("projectStatus").textContent="Enter a project name with at least 2 characters.";return}
+  const button=$("createProjectBtn");button.disabled=true;button.textContent="Creating…";
+  try{
+    const project=await api("/projects",{method:"POST",body:JSON.stringify({name,instructions})});
+    $("projectName").value="";$("projectInstructions").value="";
+    $("projectStatus").textContent="Project created: "+project.name;
+    await loadProjects();$("projectSelect").value=String(project.id);
+  }catch(error){$("projectStatus").textContent=error.message}
+  finally{button.disabled=false;button.textContent="＋ Create project"}
+});
+$("projectSelect").addEventListener("change",()=>{$("addToProjectBtn").disabled=!$("projectSelect").value||!activeWorkspaceId});
+$("addToProjectBtn").addEventListener("click",async()=>{
+  if(!activeWorkspaceId||!$("projectSelect").value)return;
+  const button=$("addToProjectBtn");button.disabled=true;button.textContent="Adding…";
+  try{
+    await api("/projects/"+$("projectSelect").value+"/workspaces/"+activeWorkspaceId,{method:"POST"});
+    $("projectStatus").textContent="Current workspace added. Its project instructions will apply to future messages.";
+    await loadProjects();
+  }catch(error){$("projectStatus").textContent=error.message}
+  finally{button.textContent="Add current workspace";button.disabled=!activeWorkspaceId||!$("projectSelect").value}
+});
 
 async function loadSavedWorkspaces(){
   if(!token)return;
@@ -264,6 +323,7 @@ async function openSavedWorkspace(workspace){
   $("chatStatus").textContent="Loaded saved workspace.";
   await loadWorkspaceChat();
   await loadWorkspaceFiles();
+  $("addToProjectBtn").disabled=!$("projectSelect").value;
   $("chatInput").focus();
 }
 
