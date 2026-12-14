@@ -439,6 +439,7 @@ Return ONLY this JSON object:
 def generate_native_output(task: str, user_request: str, workspace_goal: str = "", conversation_context: str = ""):
     """Generate a useful in-chat artefact with the configured Master AI model."""
     task_guidance = {
+        "chat_response": "Respond naturally to the user's latest message using the workspace goal and recent conversation. Answer ordinary questions, discuss ideas, and ask one focused clarification when essential. Do not force an app action when the user is simply chatting.",
         "generate_code": "Produce working, readable code. State the language and assumptions. Include setup or run instructions when useful. Do not claim the code was deployed or committed.",
         "create_design_brief": "Create a detailed creative brief with audience, purpose, layout, visual direction, colour suggestions, typography guidance, and ready-to-use text. Do not claim a Canva/Figma design was created.",
         "analyze_data": "Analyse only the data actually supplied. Explain calculations and findings, identify missing data, and suggest useful charts. Never invent dataset values.",
