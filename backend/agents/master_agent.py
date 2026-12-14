@@ -525,7 +525,7 @@ def _extract_research_query(message: str, workspace_goal: str = "", conversation
         # If the workspace goal is unavailable, use the most recent prior user
         # message as context rather than searching the vague instruction itself.
         prior_user_messages = re.findall(
-            r"(?:^|\\n)user:\\s*(.+?)(?=\\n(?:user|assistant):|$)",
+            r"(?:^|\n)user:\s*(.+?)(?=\n(?:user|assistant):|$)",
             conversation_context or "",
             flags=re.IGNORECASE | re.DOTALL,
         )
@@ -535,20 +535,20 @@ def _extract_research_query(message: str, workspace_goal: str = "", conversation
 
     # Remove the instruction wrapper and common requests that are not the topic.
     query = re.sub(
-        r"^\\s*(?:please\\s+)?(?:research|search(?:\\s+for)?|look\\s+up|find\\s+(?:sources|information|papers)\\s+(?:about|on|for)?)\\s*",
+        r"^\s*(?:please\s+)?(?:research|search(?:\s+for)?|look\s+up|find\s+(?:sources|information|papers)\s+(?:about|on|for)?)\s*",
         "",
         raw,
         flags=re.IGNORECASE,
     )
     query = re.split(
-        r",\\s*(?:suggest|recommend|give|create|make|prepare|provide|and then)\\b|"
-        r"\\b(?:and\\s+then\\s+)?(?:suggest|recommend)\\s+the\\s+best\\s+approach\\b|"
-        r"\\bcreate\\s+a\\s+step[- ]by[- ]step\\b",
+        r",\s*(?:suggest|recommend|give|create|make|prepare|provide|and then)\b|"
+        r"\b(?:and\s+then\s+)?(?:suggest|recommend)\s+the\s+best\s+approach\b|"
+        r"\bcreate\s+a\s+step[- ]by[- ]step\b",
         query,
         maxsplit=1,
         flags=re.IGNORECASE,
     )[0]
-    query = re.sub(r"\\s+", " ", query).strip(" .,:;!?")
+    query = re.sub(r"\s+", " ", query).strip(" .,:;!?")
     if query.lower() in {"this", "that", "this topic", "the topic", "this subject", "the subject"}:
         return (workspace_goal or "").strip()[:500]
     return query[:500]
