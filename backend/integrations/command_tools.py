@@ -59,6 +59,27 @@ AVAILABLE_COMMAND_TOOLS = [
         "access": "public_read_only",
         "description": "Search a public book catalogue by title, author, or subject for learning and reading recommendations.",
     },
+    {
+        "app_id": "google-drive",
+        "app_name": "Google Drive",
+        "actions": ["list_files"],
+        "access": "user_oauth",
+        "description": "Search the signed-in user Google Drive files that INTENT is authorised to access. Requires Google connection.",
+    },
+    {
+        "app_id": "google-docs",
+        "app_name": "Google Docs",
+        "actions": ["create_document"],
+        "access": "user_oauth",
+        "description": "Create a Google Doc. Supply title, then newline, ---, then document content. Requires Google connection.",
+    },
+    {
+        "app_id": "google-slides",
+        "app_name": "Google Slides",
+        "actions": ["create_presentation"],
+        "access": "user_oauth",
+        "description": "Create a blank Google Slides presentation. Supply the presentation title. Requires Google connection.",
+    },
 ]
 
 
