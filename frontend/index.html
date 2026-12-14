@@ -44,12 +44,10 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 </div>
 <section class="card section">
   <h2>Master AI command centre</h2>
-  <p class="note">Ask INTENT to use an app directly. Currently available actions are public, read-only searches; private account actions are not connected.</p>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    <div><label for="commandApp">Application</label><select id="commandApp" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c1427;color:var(--text);font:inherit"><option value="wikipedia">Wikipedia — search articles</option><option value="github">GitHub — search public repositories</option></select></div>
-    <div><label for="commandQuery">What should Master AI search for?</label><input id="commandQuery" placeholder="e.g. renewable energy storage"></div>
-  </div>
-  <button id="commandBtn" disabled>Run app through Master AI</button>
+  <p class="note">Tell GPT-OSS what you want done. It chooses an implemented app tool and runs it. Current integrations are public, read-only searches.</p>
+  <label for="commandMessage">Your instruction</label>
+  <textarea id="commandMessage" style="min-height:82px" placeholder="Example: Research robotics and find useful open-source projects on GitHub."></textarea>
+  <button id="commandBtn" disabled>Ask Master AI</button>
   <div id="commandStatus" class="status" aria-live="polite"></div>
   <div id="commandResults"></div>
 </section>
@@ -70,7 +68,7 @@ async function signIn(){
   const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace and use available Master AI app tools.";
+    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI.";
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
@@ -90,27 +88,24 @@ $("registerBtn").addEventListener("click",async()=>{
 });
 
 $("commandBtn").addEventListener("click",async()=>{
-  const app_id=$("commandApp").value, query=$("commandQuery").value.trim();
-  if(!query){$("commandStatus").textContent="Enter something for Master AI to search.";return}
-  const btn=$("commandBtn");btn.disabled=true;btn.textContent="Master AI is using the app…";
-  $("commandStatus").textContent="Connecting to "+(app_id==="wikipedia"?"Wikipedia":"GitHub")+" public search…";
+  const message=$("commandMessage").value.trim();
+  if(message.length<2){$("commandStatus").textContent="Tell Master AI what you want it to do.";return}
+  const btn=$("commandBtn");btn.disabled=true;btn.textContent="GPT-OSS is choosing an app…";
+  $("commandStatus").textContent="Master AI is understanding your request and selecting an available app tool…";
   $("commandResults").innerHTML="";
   try{
-    const data=await api("/master/command",{method:"POST",body:JSON.stringify({
-      app_id,action:app_id==="wikipedia"?"search":"search_repositories",query
-    })});
-    const results=data.result.results||[];
-    $("commandStatus").textContent="Completed · "+results.length+" public results · read-only";
+    const data=await api("/master/ask",{method:"POST",body:JSON.stringify({message})});
+    const results=data.result?.results||[];
+    $("commandStatus").textContent="Completed · App: "+data.selected_app+" · "+results.length+" public results · "+data.model_provider+" / "+data.model;
     $("commandResults").innerHTML=results.length?'<div class="section">'+results.map(item=>{
       const title=item.title||item.name||"Result";
       const description=item.snippet||item.description||"";
       const url=item.url||"#";
       return '<article class="panel" style="margin-top:9px"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><a class="app" href="'+escapeHtml(url)+'" target="_blank" rel="noopener">Open result</a></article>';
-    }).join("")+'</div>':'<p class="muted">No results found. Try a different search.</p>';
+    }).join("")+'</div>':'<p class="muted">No results found. Try another instruction.</p>';
   }catch(e){$("commandStatus").textContent=e.message}
-  finally{btn.disabled=false;btn.textContent="Run app through Master AI"}
+  finally{btn.disabled=false;btn.textContent="Ask Master AI"}
 });
-
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
   const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
