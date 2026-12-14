@@ -418,7 +418,7 @@ def run_master_command(
         )
         return {
             "status": "success",
-            "message": "The app action completed. Results are public and read-only.",
+            "message": "The app action completed using the access level declared by the selected integration.",
             "result": result
         }
     except ValueError as error:
@@ -459,7 +459,7 @@ def ask_master_agent(
             "reason": route["reason"],
             "model_provider": route["provider"],
             "model": route["model"],
-            "access": "public_read_only",
+            "access": result.get("access", "public_read_only"),
             "result": result
         }
     except ValueError as error:
