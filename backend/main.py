@@ -58,9 +58,14 @@ def get_apps():
 
 @app.get("/")
 def home():
+    # Send visitors to the actual product UI; keep a safe API status fallback
+    # for deployments where the frontend bundle is not present.
+    if FRONTEND_DIR.exists():
+        return RedirectResponse(url="/app/")
     return {
         "project": "INTENT",
-        "status": "Backend is running"
+        "status": "Backend is running",
+        "frontend": "not bundled"
     }
 
 
