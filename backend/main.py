@@ -495,7 +495,7 @@ def send_workspace_chat(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    """Save a chat turn, route it through Master Agent, execute one authorised tool, and save its output."""
+    """Save a chat turn, run a validated multi-step workflow, and persist its output."""
     workspace = db.query(models.Workspace).filter(
         models.Workspace.id == workspace_id,
         models.Workspace.owner_id == current_user.id
