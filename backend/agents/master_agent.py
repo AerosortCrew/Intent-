@@ -25,9 +25,9 @@ PROVIDERS = [
 ]
 
 
-def call_provider(provider, prompt):
+def call_provider(provider, prompt, system_instruction=None, model_override=None):
     api_key = os.getenv(provider["key"])
-    model = os.getenv(provider["model"], provider["default_model"])
+    model = model_override or os.getenv(provider["model"], provider["default_model"])
 
     if not api_key:
         raise RuntimeError(provider["key"] + " is missing.")
@@ -37,7 +37,7 @@ def call_provider(provider, prompt):
         "messages": [
             {
                 "role": "system",
-                "content": (
+                "content": system_instruction or (
                     "You are INTENT's Master Agent. Design practical, personalised "
                     "workspaces from user goals. Return valid JSON only. Never claim "
                     "an application is connected unless the prompt says it is."
@@ -339,3 +339,88 @@ Return valid JSON with no Markdown fences and no extra commentary.
             errors.append(f"{provider['name']}: {str(error)}")
 
     return {"error": "All AI providers failed. " + " | ".join(errors)}
+
+
+def understand_command(message: str):
+    """Use GPT-OSS to select an implemented app tool from a natural-language request."""
+    message = message.strip()
+    if not message:
+        return {"error": "Please enter a command for Master AI."}
+
+    from integrations.command_tools import AVAILABLE_COMMAND_TOOLS
+
+    tool_catalogue = [
+        {
+            "app_id": tool["app_id"],
+            "actions": tool["actions"],
+            "description": tool["description"],
+        }
+        for tool in AVAILABLE_COMMAND_TOOLS
+    ]
+    prompt = f"""
+USER REQUEST:
+{message}
+
+TOOLS THAT ARE ACTUALLY IMPLEMENTED:
+{json.dumps(tool_catalogue, ensure_ascii=False)}
+
+Choose exactly one tool that can fulfil the user's request.
+Do not invent tools, app IDs, actions, or capabilities.
+If none fits, return app_id="none", action="none", query="" and explain why.
+Extract a concise search query from the user's request.
+Return ONLY this JSON object:
+{{"app_id":"wikipedia","action":"search","query":"robotics","reason":"Why this tool fits"}}
+"""
+    errors = []
+    # Prefer GPT-OSS explicitly; try the configured Groq GPT-OSS provider next.
+    openrouter = next((p for p in PROVIDERS if p["name"] == "OpenRouter"), None)
+    groq = next((p for p in PROVIDERS if p["name"] == "Groq"), None)
+    ordered = []
+    if openrouter:
+        ordered.append((openrouter, os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b")))
+    if groq:
+        ordered.append((groq, None))
+
+    for provider, model_override in ordered:
+        try:
+            result = call_provider(
+                provider,
+                prompt,
+                system_instruction=(
+                    "You are INTENT's GPT-OSS Master Agent. Select only from the "
+                    "provided implemented tools. Never claim actions were completed. "
+                    "Return valid JSON only."
+                ),
+                model_override=model_override,
+            )
+            app_id = result.get("app_id")
+            action = result.get("action")
+            query = result.get("query", "")
+            allowed = {
+                (tool["app_id"], action_name)
+                for tool in AVAILABLE_COMMAND_TOOLS
+                for action_name in tool["actions"]
+            }
+            if app_id == "none":
+                return {
+                    "error": result.get(
+                        "reason",
+                        "That request needs an app integration that INTENT does not have yet."
+                    )
+                }
+            if (app_id, action) not in allowed:
+                raise RuntimeError("Master AI selected an unavailable app action.")
+            if not isinstance(query, str) or not query.strip():
+                raise RuntimeError("Master AI did not provide a usable search query.")
+            return {
+                "app_id": app_id,
+                "action": action,
+                "query": query.strip()[:500],
+                "reason": str(result.get("reason", ""))[:300],
+                "model": model_override or os.getenv(provider["model"], provider["default_model"]),
+                "provider": provider["name"],
+            }
+        except Exception as error:
+            errors.append(f"{provider['name']}: {str(error)[:200]}")
+
+    return {"error": "Master AI could not route this command. " + " | ".join(errors)}
