@@ -394,7 +394,54 @@ Return valid JSON with no Markdown fences and no extra commentary.
                 errors.append(f"{provider['name']}: {str(error)[:300]}")
                 break
 
-    return {"error": "All AI providers failed. " + " | ".join(errors)}
+    # Keep workspace creation usable during provider outages. This conservative
+    # fallback uses only a catalogue app and clearly labels the handoff as manual.
+    fallback = {
+        "workspace_title": (goal[:72] or "New INTENT workspace"),
+        "project_type": "General project",
+        "summary": "A basic workspace was created because the AI providers were temporarily unavailable. You can still start with the steps below.",
+        "workspace_layout": {
+            "mode": "focus",
+            "description": "A focused starting point that can be customised when AI services are available.",
+            "panels": [{
+                "id": "starting-point",
+                "title": "Research and planning",
+                "purpose": "Clarify the goal, gather useful information, and plan the next action.",
+                "recommended_apps": [{
+                    "name": "Google Search",
+                    "role": "Find starting information and relevant sources.",
+                    "reason": "It is available as a browser handoff without requiring an API connection."
+                }]
+            }]
+        },
+        "workflows": [{
+            "name": "Start the project",
+            "goal": "Turn the goal into a clear first plan.",
+            "steps": [{
+                "order": 1,
+                "application": "Google Search",
+                "action": "Search for reliable starting information related to the goal.",
+                "input_from_previous_step": "none",
+                "output": "A short list of useful sources; transfer notes manually into INTENT."
+            }]
+        }],
+        "first_steps": [
+            "Write down the outcome you want to achieve.",
+            "Search for reliable starting sources and save the useful links.",
+            "Return to INTENT and record your next action."
+        ],
+        "assumptions": ["AI providers were unavailable, so this is a basic fallback rather than a personalised AI-generated workspace."],
+        "follow_up_questions": []
+    }
+    app_by_name = {app["name"]: app for app in APP_CATALOG}
+    for panel in fallback["workspace_layout"]["panels"]:
+        for recommendation in panel["recommended_apps"]:
+            saved_state = user_app_connections.get(app_by_name[recommendation["name"]]["id"], {})
+            recommendation["user_access_status"] = saved_state.get("status", "not_connected")
+            recommendation["user_connection_method"] = saved_state.get("connection_method")
+    fallback["provider_status"] = "deterministic_fallback"
+    fallback["provider_errors"] = errors
+    return fallback
 
 
 def understand_command(message: str, conversation_context: str = "", workspace_goal: str = ""):
