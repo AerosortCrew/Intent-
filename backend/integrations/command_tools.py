@@ -14,6 +14,7 @@ AVAILABLE_COMMAND_TOOLS = [
         "app_id": "intent-native",
         "app_name": "INTENT Master Agent",
         "actions": [
+            "chat_response",
             "generate_code",
             "create_design_brief",
             "analyze_data",
