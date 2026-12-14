@@ -48,6 +48,8 @@ def call_provider(provider, prompt, system_instruction=None, model_override=None
             {"role": "user", "content": prompt},
         ],
         "temperature": 0.2,
+        # Give structured workspace JSON enough room; small defaults can truncate it.
+        "max_tokens": 6000,
     }
 
     request = urllib.request.Request(
@@ -352,28 +354,45 @@ Return valid JSON with no Markdown fences and no extra commentary.
 
     errors = []
 
+    # If a model invents an application name, give it one focused correction
+    # attempt with the exact catalogue names instead of failing the workspace.
+    exact_app_names = [app["name"] for app in APP_CATALOG]
     for provider in PROVIDERS:
-        try:
-            result = call_provider(provider, prompt)
-            validated = _validate_workspace(result)
+        provider_prompt = prompt
+        for attempt in range(2):
+            try:
+                result = call_provider(provider, provider_prompt)
+                validated = _validate_workspace(result)
 
-            # Attach authoritative per-user access state after AI validation.
-            # This prevents the model from inventing or misreporting connections.
-            app_by_name = {app["name"]: app for app in APP_CATALOG}
-            for panel in validated["workspace_layout"]["panels"]:
-                for recommendation in panel["recommended_apps"]:
-                    catalogue_app = app_by_name[recommendation["name"]]
-                    saved_state = user_app_connections.get(catalogue_app["id"], {})
-                    recommendation["user_access_status"] = saved_state.get(
-                        "status", "not_connected"
-                    )
-                    recommendation["user_connection_method"] = saved_state.get(
-                        "connection_method"
-                    )
+                # Attach authoritative per-user access state after AI validation.
+                # This prevents the model from inventing or misreporting connections.
+                app_by_name = {app["name"]: app for app in APP_CATALOG}
+                for panel in validated["workspace_layout"]["panels"]:
+                    for recommendation in panel["recommended_apps"]:
+                        catalogue_app = app_by_name[recommendation["name"]]
+                        saved_state = user_app_connections.get(catalogue_app["id"], {})
+                        recommendation["user_access_status"] = saved_state.get(
+                            "status", "not_connected"
+                        )
+                        recommendation["user_connection_method"] = saved_state.get(
+                            "connection_method"
+                        )
 
-            return validated
-        except Exception as error:
-            errors.append(f"{provider['name']}: {str(error)}")
+                return validated
+            except Exception as error:
+                if attempt == 0 and "Unknown application" in str(error):
+                    provider_prompt = (
+                        prompt
+                        + "\n\nCORRECTION REQUIRED: Your previous response used an "
+                        + "application that does not exist in INTENT's catalogue. "
+                        + "Regenerate the entire JSON response. Use ONLY these exact "
+                        + "application names, preserving spelling: "
+                        + json.dumps(exact_app_names, ensure_ascii=False)
+                        + ". Do not use browser names or invent alternatives."
+                    )
+                    continue
+                errors.append(f"{provider['name']}: {str(error)[:300]}")
+                break
 
     return {"error": "All AI providers failed. " + " | ".join(errors)}
 
