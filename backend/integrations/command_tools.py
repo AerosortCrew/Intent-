@@ -5,6 +5,7 @@ import urllib.parse
 import urllib.request
 
 from integrations.master_tools import _search_wikipedia, _search_github
+from integrations.app_catalog import APP_CATALOG
 from integrations.google_workspace import list_drive_files, create_google_doc, create_google_presentation
 
 
@@ -78,6 +79,23 @@ AVAILABLE_COMMAND_TOOLS = [
         "description": "Create a blank Google Slides presentation. Supply the presentation title. Requires Google connection.",
     },
 ]
+
+# Apps without an implemented API action remain available as honest launch handoffs.
+_EXISTING_TOOL_IDS = {tool["app_id"] for tool in AVAILABLE_COMMAND_TOOLS}
+_LAUNCHABLE_APPS = {
+    app["id"]: app for app in APP_CATALOG if app["id"] not in _EXISTING_TOOL_IDS
+}
+for _app in _LAUNCHABLE_APPS.values():
+    AVAILABLE_COMMAND_TOOLS.append({
+        "app_id": _app["id"],
+        "app_name": _app["name"],
+        "actions": ["launch_app"],
+        "access": "launch_only",
+        "description": (
+            f"Open {_app['name']} in a new browser tab. This is a launch handoff only; "
+            "INTENT does not read, create, or modify data in this app through an API."
+        ),
+    })
 
 
 def _search_openalex(query: str, limit: int = 5):
@@ -323,6 +341,17 @@ def execute_app_command(app_id: str, action: str, query: str, google_access_toke
     clean_query = query.strip()
     if not clean_query:
         raise ValueError("Please enter a search query.")
+
+    if action == "launch_app" and app_id in _LAUNCHABLE_APPS:
+        app = _LAUNCHABLE_APPS[app_id]
+        return {
+            "app_id": app_id,
+            "app_name": app["name"],
+            "action": "launch_app",
+            "access": "launch_only",
+            "url": app["url"],
+            "message": "This opens the application. Data transfer and account actions are not connected.",
+        }
 
     if app_id == "wikipedia" and action == "search":
         return {
