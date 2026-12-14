@@ -60,7 +60,7 @@ def call_provider(provider, prompt, system_instruction=None, model_override=None
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=35) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         details = error.read().decode("utf-8", errors="replace")
@@ -219,7 +219,7 @@ def understand_goal(goal: str, user_app_connections=None):
 
     user_app_connections = user_app_connections or {}
 
-    master_tool_context = get_master_agent_context(goal)
+    # Keep workspace creation fast: live research is performed later when the user asks for it in chat.\n    master_tool_context = {"tools_used": [], "wikipedia": [], "github_public_repositories": [], "notes": ["Live research is available on demand in workspace chat."]}
 
     available_apps = [
         {
