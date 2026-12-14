@@ -1,6 +1,8 @@
 import json
+from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, inspect, text
@@ -23,6 +25,10 @@ app = FastAPI(
     description="Adaptive AI-powered workspace",
     version="1.0.0"
 )
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+if FRONTEND_DIR.exists():
+    app.mount("/app", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 
 Base.metadata.create_all(bind=engine)
 
