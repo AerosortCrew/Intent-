@@ -15,7 +15,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,te
 button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(110deg,var(--accent),#5b9cff);color:white;font-weight:700;cursor:pointer;width:100%;margin-top:14px}button:disabled{opacity:.6;cursor:wait}
 .note,.muted{color:var(--muted);font-size:13px}.status{margin-top:12px;color:var(--accent2);font-size:13px;overflow-wrap:anywhere}.workspace{min-height:340px}.empty{border:1px dashed #435171;border-radius:14px;padding:34px;text-align:center;color:var(--muted)}
 .topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{font-size:12px;color:var(--accent2);border:1px solid #28645f;padding:4px 9px;border-radius:99px}
-.summary{color:var(--muted);margin:8px 0 20px}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.panel{background:#0d162a;border:1px solid var(--line);border-radius:13px;padding:15px}.panel h3{font-size:15px;margin:0 0 6px}.panel p{font-size:13px;color:var(--muted);margin:0 0 12px}.app{display:inline-block;margin:4px 5px 0 0;padding:5px 8px;border-radius:7px;background:#202b49;color:#e9edff;text-decoration:none;font-size:12px}.section{margin-top:20px}.section h3{font-size:16px}.workflow{padding:12px 0;border-bottom:1px solid var(--line)}.workflow:last-child{border:0}.workflow ol{padding-left:22px;color:var(--muted)}.steps{color:var(--muted);padding-left:20px}.hidden{display:none}.chat-shell{margin-top:20px}.chat-log{display:flex;flex-direction:column;gap:12px;max-height:560px;overflow:auto;padding:14px;background:#0b1325;border:1px solid var(--line);border-radius:13px}.chat-message{max-width:88%;padding:12px 14px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere}.chat-message.user{align-self:flex-end;background:#35416b}.chat-message.assistant{align-self:flex-start;background:#17243b;border:1px solid #2b3b5c}.chat-message .muted{display:block;margin-top:6px}.chat-composer{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:end}.chat-composer textarea{min-height:58px;max-height:150px}.chat-composer button{margin:0;height:48px}.chat-result{margin-top:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#101b30}.chat-result a{color:#a9c6ff}.chat-result pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}@media(max-width:560px){.chat-composer{grid-template-columns:1fr}.chat-composer button{height:auto}} 
+.summary{color:var(--muted);margin:8px 0 20px}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.panel{background:#0d162a;border:1px solid var(--line);border-radius:13px;padding:15px}.panel h3{font-size:15px;margin:0 0 6px}.panel p{font-size:13px;color:var(--muted);margin:0 0 12px}.app{display:inline-block;margin:4px 5px 0 0;padding:5px 8px;border-radius:7px;background:#202b49;color:#e9edff;text-decoration:none;font-size:12px}.section{margin-top:20px}.section h3{font-size:16px}.workflow{padding:12px 0;border-bottom:1px solid var(--line)}.workflow:last-child{border:0}.workflow ol{padding-left:22px;color:var(--muted)}.steps{color:var(--muted);padding-left:20px}.hidden{display:none}.chat-shell{margin-top:20px}.chat-log{display:flex;flex-direction:column;gap:12px;max-height:560px;overflow:auto;padding:14px;background:#0b1325;border:1px solid var(--line);border-radius:13px}.chat-message{max-width:88%;padding:12px 14px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere}.chat-message.user{align-self:flex-end;background:#35416b}.chat-message.assistant{align-self:flex-start;background:#17243b;border:1px solid #2b3b5c}.chat-message .muted{display:block;margin-top:6px}.chat-composer{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:end}.chat-composer textarea{min-height:58px;max-height:150px}.chat-composer button{margin:0;height:48px}.chat-result{margin-top:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#101b30}.chat-result a{color:#a9c6ff}.chat-result pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}.saved-workspace-btn{display:block;width:100%;margin:7px 0 0;padding:9px 11px;text-align:left;background:#202b49;border:1px solid var(--line);font-weight:600}@media(max-width:560px){.chat-composer{grid-template-columns:1fr}.chat-composer button{height:auto}} 
 @media(max-width:780px){.layout{grid-template-columns:1fr}header{padding:18px 20px}main{margin:24px auto}}
 </style>
 </head>
@@ -36,6 +36,7 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 <textarea id="goal" placeholder="Example: Plan and build a science fair project about artificial intelligence."></textarea>
 <button id="createBtn" disabled>Generate my workspace</button>
 <p class="note">Sign in first. Your workspace is saved to your INTENT account.</p>
+<div class="section"><h3>Saved workspaces</h3><div id="savedWorkspaceItems" class="muted">Sign in to load your workspaces.</div></div>
 </aside>
 <section class="card workspace">
 <div class="topline"><h2 style="margin:0">Your adaptive workspace</h2><span class="pill">AI generated</span></div>
@@ -130,7 +131,7 @@ async function signIn(){
   const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus();
+    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus(); loadSavedWorkspaces();
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
@@ -174,10 +175,38 @@ $("commandBtn").addEventListener("click",async()=>{
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
   const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
-  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();$("chatInput").focus()}
+  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadSavedWorkspaces();$("chatInput").focus()}
   catch(e){$("output").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent="Generate my workspace"}
 });
+
+
+async function loadSavedWorkspaces(){
+  if(!token)return;
+  const host=$("savedWorkspaceItems");
+  try{
+    const workspaces=await api("/workspaces");
+    host.innerHTML="";
+    if(!workspaces.length){host.textContent="No saved workspaces yet.";return}
+    workspaces.slice().reverse().forEach(workspace=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="saved-workspace-btn";
+      button.textContent=workspace.title||workspace.goal||("Workspace "+workspace.id);
+      button.addEventListener("click",()=>openSavedWorkspace(workspace));
+      host.appendChild(button);
+    });
+  }catch(error){host.textContent="Could not load saved workspaces: "+error.message}
+}
+async function openSavedWorkspace(workspace){
+  activeWorkspaceId=workspace.id;
+  if(workspace.workspace)renderWorkspace(workspace.workspace);
+  $("workspaceChat").classList.remove("hidden");
+  $("chatSendBtn").disabled=false;
+  $("chatStatus").textContent="Loaded saved workspace.";
+  await loadWorkspaceChat();
+  $("chatInput").focus();
+}
 
 function renderChatMessage(message){
   const bubble=document.createElement("div");
