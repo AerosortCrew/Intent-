@@ -219,7 +219,8 @@ def understand_goal(goal: str, user_app_connections=None):
 
     user_app_connections = user_app_connections or {}
 
-    # Keep workspace creation fast: live research is performed later when the user asks for it in chat.\n    master_tool_context = {"tools_used": [], "wikipedia": [], "github_public_repositories": [], "notes": ["Live research is available on demand in workspace chat."]}
+    # Keep workspace creation fast: live research is performed later when the user asks for it in chat.
+    master_tool_context = {"tools_used": [], "wikipedia": [], "github_public_repositories": [], "notes": ["Live research is available on demand in workspace chat."]}
 
     available_apps = [
         {
