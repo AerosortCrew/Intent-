@@ -4,7 +4,11 @@ This document separates real app actions from launch-only handoffs. A catalogue 
 
 ## Workspace chat
 
-Each workspace now has a persistent chat history. The chat sends the latest message together with the workspace goal and up to the 11 most recent prior messages to the Master Agent for tool routing. The Master Agent executes one implemented action per message and returns the result in the conversation. Multi-app chains, automatic cross-app content transfer, and conversational free-form answers are not yet implemented; unsupported actions are reported honestly.
+Each workspace now has a persistent chat history. The chat sends the latest message together with the workspace goal and up to the 11 most recent prior messages to the Master Agent for tool routing. The Master Agent executes one implemented action per message and returns the result in the conversation. INTENT-native generation actions are available for code, creative briefs, data analysis, documents, learning materials, message drafts, and presentation outlines. Multi-app chains, automatic cross-app content transfer, and conversational free-form answers are not yet implemented; unsupported actions are reported honestly.
+
+## INTENT-native chat capabilities
+
+The workspace chat can also generate code, design briefs, data analysis from user-supplied data, document drafts, learning materials, communication drafts, and presentation outlines directly in INTENT. These are AI-generated chat artefacts, not external application API actions. INTENT does not claim to create a Canva/Figma design, deploy code, send a message, or write content into a third-party app unless a separate authorised integration supports that action.
 
 ## Master Agent actions currently implemented
 
