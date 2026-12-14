@@ -51,6 +51,23 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
   <div id="commandStatus" class="status" aria-live="polite"></div>
   <div id="commandResults"></div>
 </section>
+<section class="card section">
+  <div class="topline"><h2 style="margin:0">Google Workspace connection</h2><span id="googleBadge" class="pill">Not connected</span></div>
+  <p class="note">Connect Google once to let INTENT create Docs and Slides and search your Drive files. Access is limited to the permissions shown by Google's consent screen.</p>
+  <button id="googleConnectBtn" type="button">Connect Google account</button>
+  <div id="googleStatus" class="status" aria-live="polite"></div>
+  <div id="googleActions" class="hidden">
+    <label for="docTitle">New Google Doc title</label><input id="docTitle" placeholder="Project research notes">
+    <label for="docContent">Document content</label><textarea id="docContent" placeholder="Write the content INTENT should put in the document."></textarea>
+    <button id="createDocBtn" type="button">Create Google Doc</button>
+    <label for="slideTitle">New Google Slides presentation title</label><input id="slideTitle" placeholder="Project presentation">
+    <button id="createSlidesBtn" type="button">Create Google Slides</button>
+    <label for="driveQuery">Find files in Google Drive</label><input id="driveQuery" placeholder="Search by file name">
+    <button id="driveSearchBtn" type="button">Search my Drive</button>
+    <div id="driveResults"></div>
+    <button id="googleDisconnectBtn" type="button" style="background:#39445d">Disconnect Google</button>
+  </div>
+</section>
 <section class="card section"><div class="topline"><h2 style="margin:0">Application directory</h2><span id="appCount" class="muted">Loading apps…</span></div><div id="apps" class="panels" style="margin-top:15px"></div></section>
 </main>
 <script>
@@ -64,11 +81,45 @@ async function api(path, options={}) {
   if(!response.ok) throw new Error(data.detail || "Request failed ("+response.status+")");
   return data;
 }
+async function refreshGoogleStatus(){
+  if(!token) return;
+  try{
+    const status=await api("/integrations/google/status");
+    $("googleBadge").textContent=status.connected?"Connected":"Not connected";
+    $("googleStatus").textContent=status.connected?("Connected as "+(status.account_email||"Google account")):"Connect your Google account to enable Docs, Slides and Drive actions.";
+    $("googleActions").classList.toggle("hidden",!status.connected);
+    $("googleConnectBtn").classList.toggle("hidden",status.connected);
+  }catch(e){$("googleStatus").textContent=e.message}
+}
+$("googleConnectBtn").addEventListener("click",async()=>{
+  const btn=$("googleConnectBtn");btn.disabled=true;$("googleStatus").textContent="Preparing Google sign-in…";
+  try{const result=await api("/integrations/google/connect");window.location.href=result.authorization_url}
+  catch(e){$("googleStatus").textContent=e.message;btn.disabled=false}
+});
+$("createDocBtn").addEventListener("click",async()=>{
+  const title=$("docTitle").value.trim(),content=$("docContent").value;
+  if(!title){$("googleStatus").textContent="Enter a document title.";return}
+  try{const result=await api("/integrations/google/docs",{method:"POST",body:JSON.stringify({title,content})});$("googleStatus").innerHTML='Google Doc created: <a class="app" target="_blank" rel="noopener" href="'+escapeHtml(result.url)+'">Open document</a>'}
+  catch(e){$("googleStatus").textContent=e.message}
+});
+$("createSlidesBtn").addEventListener("click",async()=>{
+  const title=$("slideTitle").value.trim();if(!title){$("googleStatus").textContent="Enter a presentation title.";return}
+  try{const result=await api("/integrations/google/slides",{method:"POST",body:JSON.stringify({title})});$("googleStatus").innerHTML='Presentation created: <a class="app" target="_blank" rel="noopener" href="'+escapeHtml(result.url)+'">Open Slides</a>'}
+  catch(e){$("googleStatus").textContent=e.message}
+});
+$("driveSearchBtn").addEventListener("click",async()=>{
+  try{const result=await api("/integrations/google/drive/files?q="+encodeURIComponent($("driveQuery").value.trim()));const files=result.files||[];$("driveResults").innerHTML=files.length?files.map(file=>'<article class="panel" style="margin-top:8px"><strong>'+escapeHtml(file.name)+'</strong><br><a class="app" href="'+escapeHtml(file.webViewLink||"https://drive.google.com/")+'" target="_blank" rel="noopener">Open file</a></article>').join(""):'<p class="muted">No matching files found.</p>'}
+  catch(e){$("googleStatus").textContent=e.message}
+});
+$("googleDisconnectBtn").addEventListener("click",async()=>{
+  try{await api("/integrations/google",{method:"DELETE"});await refreshGoogleStatus()}
+  catch(e){$("googleStatus").textContent=e.message}
+});
 async function signIn(){
   const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI.";
+    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus();
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
@@ -124,6 +175,8 @@ function safeUrl(name){
  const known={"Google Search":"https://www.google.com/search","Wikipedia":"https://www.wikipedia.org/","Google Scholar":"https://scholar.google.com/","ChatGPT":"https://chatgpt.com/","Claude":"https://claude.ai/","Google Gemini":"https://gemini.google.com/","Microsoft PowerPoint":"https://www.microsoft365.com/launch/powerpoint","Google Slides":"https://slides.google.com/","Gamma":"https://gamma.app/","Microsoft Word":"https://www.microsoft365.com/launch/word","Google Docs":"https://docs.google.com/","GitHub":"https://github.com/","Replit":"https://replit.com/","StackBlitz":"https://stackblitz.com/","Emergent":"https://emergent.sh/","Canva":"https://www.canva.com/","Adobe Express":"https://www.adobe.com/express/","Figma":"https://www.figma.com/","Google Drive":"https://drive.google.com/","Dropbox":"https://www.dropbox.com/","Microsoft OneDrive":"https://onedrive.live.com/","Gmail":"https://mail.google.com/","Slack":"https://slack.com/","Microsoft Teams":"https://www.microsoft.com/microsoft-teams/","Tuta Mail":"https://tuta.com/","NCERT / ePathshala":"https://epathshala.nic.in/","Coursera":"https://www.coursera.org/","YouTube":"https://www.youtube.com/"};
  return known[name]||"#";
 }
+if(new URLSearchParams(window.location.search).get("google")==="connected"){history.replaceState({}, "", "/app/");}
+if(new URLSearchParams(window.location.search).get("google")==="denied"){$("googleStatus").textContent="Google connection was cancelled.";}
 (async()=>{try{const data=await api("/apps");$("appCount").textContent=data.total+" applications · "+data.categories.length+" categories";$("apps").innerHTML=data.categories.map(cat=>{const items=data.applications.filter(a=>a.category===cat);return '<article class="panel"><h3>'+escapeHtml(cat)+'</h3>'+items.map(a=>'<a class="app" href="'+escapeHtml(a.url)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join('')+'</article>'}).join('')}catch(e){$("appCount").textContent="Could not load applications"}})();
 </script>
 </body>
