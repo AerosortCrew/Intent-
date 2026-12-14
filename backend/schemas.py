@@ -23,3 +23,10 @@ class UserResponse(BaseModel):
 
 class GoalRequest(BaseModel):
     goal: str = Field(min_length=5, max_length=2000)
+
+
+
+class MasterCommandRequest(BaseModel):
+    app_id: str = Field(min_length=2, max_length=40)
+    action: str = Field(min_length=2, max_length=40)
+    query: str = Field(min_length=1, max_length=500)
