@@ -490,8 +490,8 @@ def _direct_intent_action(message: str):
 
     text = message.lower()
     writing_request = (
-        re.search(r"\\b(?:write|draft|create|generate|prepare|compose)\\b", text)
-        and re.search(r"\\b(?:document|report|essay|article|paper|notes)\\b", text)
+        re.search(r"\b(?:write|draft|create|generate|prepare|compose)\\b", text)
+        and re.search(r"\b(?:document|report|essay|article|paper|notes)\\b", text)
     )
     if writing_request:
         return "draft_document"
@@ -571,8 +571,8 @@ def _direct_external_search(message: str, workspace_goal: str = "", conversation
     # A request to write a document may mention research or sources as content
     # requirements. Route it to INTENT's document writer, not to a search API.
     writing_request = (
-        re.search(r"\\b(?:write|draft|create|generate|prepare|compose)\\b", text)
-        and re.search(r"\\b(?:document|report|essay|article|paper|notes)\\b", text)
+        re.search(r"\b(?:write|draft|create|generate|prepare|compose)\\b", text)
+        and re.search(r"\b(?:document|report|essay|article|paper|notes)\\b", text)
     )
     if writing_request:
         return None
@@ -580,7 +580,7 @@ def _direct_external_search(message: str, workspace_goal: str = "", conversation
     # Search must be the user's actual task, not merely a word inside a longer
     # writing instruction (for example, "write a report with research references").
     search_intent = bool(re.match(
-        r"^\\s*(?:please\\s+)?(?:research|search|look\\s+up|find\\s+(?:sources|papers|information)\\b)",
+        r"^\s*(?:please\\s+)?(?:research|search|look\\s+up|find\\s+(?:sources|papers|information)\\b)",
         text,
     )) or any(phrase in text for phrase in ("find sources about", "search for papers on", "look up papers on"))
     if not search_intent:
