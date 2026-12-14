@@ -54,6 +54,7 @@ def call_provider(provider, prompt, system_instruction=None, model_override=None
         headers={
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
+            "User-Agent": "INTENT/1.0",
         },
         method="POST",
     )
@@ -69,10 +70,43 @@ def call_provider(provider, prompt, system_instruction=None, model_override=None
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         raise RuntimeError("The provider returned an invalid response.") from error
 
+    # OpenAI-compatible providers may return text as a string or as text blocks.
+    # Give a useful, sanitised diagnostic when the provider returns no final text.
+    if isinstance(result, dict) and result.get("error"):
+        provider_error = result["error"]
+        if isinstance(provider_error, dict):
+            provider_error = provider_error.get("message", str(provider_error))
+        raise RuntimeError("Provider API error: " + str(provider_error)[:300])
+
     try:
-        answer = result["choices"][0]["message"]["content"].strip()
+        choice = result["choices"][0]
+        message = choice.get("message") or {}
+        raw_content = message.get("content")
+        if isinstance(raw_content, str):
+            answer = raw_content.strip()
+        elif isinstance(raw_content, list):
+            answer = "".join(
+                block.get("text", "") if isinstance(block, dict) else str(block)
+                for block in raw_content
+            ).strip()
+        else:
+            answer = ""
+
+        if not answer:
+            finish_reason = choice.get("finish_reason", "unknown")
+            message_keys = ", ".join(sorted(message.keys())) or "none"
+            response_keys = ", ".join(sorted(result.keys()))
+            raise RuntimeError(
+                f"{provider['name']} returned no text content "
+                f"(finish_reason={finish_reason}; message_fields={message_keys}; "
+                f"response_fields={response_keys})."
+            )
     except (KeyError, IndexError, TypeError, AttributeError) as error:
-        raise RuntimeError("The provider response did not contain a valid answer.") from error
+        response_keys = ", ".join(sorted(result.keys())) if isinstance(result, dict) else type(result).__name__
+        raise RuntimeError(
+            f"{provider['name']} returned an unexpected response structure "
+            f"(response_fields={response_keys})."
+        ) from error
 
     if answer.startswith("```"):
         answer = answer.split("\n", 1)[-1]
