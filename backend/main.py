@@ -10,6 +10,7 @@ from jose import JWTError
 
 from agents.master_agent import understand_goal
 from integrations.app_catalog import APP_CATALOG, APP_CATEGORIES
+from integrations.command_tools import AVAILABLE_COMMAND_TOOLS, execute_app_command
 from database.database import engine, Base, get_db
 from database import models
 from auth import (
@@ -18,7 +19,7 @@ from auth import (
     create_access_token,
     decode_access_token
 )
-from schemas import UserRegister, UserLogin, UserResponse, GoalRequest
+from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest
 
 app = FastAPI(
     title="INTENT API",
@@ -282,3 +283,35 @@ def get_workspaces(
         }
         for workspace in workspaces
     ]
+
+
+@app.get("/master/tools")
+def get_master_tools(current_user: models.User = Depends(get_current_user)):
+    """List app actions the Master AI can actually execute right now."""
+    return {"tools": AVAILABLE_COMMAND_TOOLS}
+
+
+@app.post("/master/command")
+def run_master_command(
+    request: MasterCommandRequest,
+    current_user: models.User = Depends(get_current_user)
+):
+    """Run a supported app action through INTENT's Master AI command centre."""
+    try:
+        result = execute_app_command(
+            app_id=request.app_id,
+            action=request.action,
+            query=request.query
+        )
+        return {
+            "status": "success",
+            "message": "The app action completed. Results are public and read-only.",
+            "result": result
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"The app service could not complete the request: {str(error)[:180]}"
+        )
