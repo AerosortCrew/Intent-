@@ -46,6 +46,11 @@ AVAILABLE_COMMAND_TOOLS = [
         "access": "public_read_only",
         "description": "Search scholarly publication metadata by topic, title, author, or DOI.",
     },
+    {"app_id":"stack-exchange","app_name":"Stack Exchange","actions":["search_questions"],"access":"public_read_only","description":"Search public Stack Overflow programming and technical questions."},
+    {"app_id":"hacker-news","app_name":"Hacker News","actions":["search_stories"],"access":"public_read_only","description":"Search public technology, startup, and programming stories."},
+    {"app_id":"internet-archive","app_name":"Internet Archive","actions":["search_archive"],"access":"public_read_only","description":"Search the public archive catalogue for books, texts, audio, video, and media."},
+    {"app_id":"wikimedia-commons","app_name":"Wikimedia Commons","actions":["search_media"],"access":"public_read_only","description":"Search openly licensed and public-domain media files."},
+    {"app_id":"world-bank","app_name":"World Bank Data","actions":["search_indicators"],"access":"public_read_only","description":"Find public development indicators for data analysis."},
     {
         "app_id": "open-library",
         "app_name": "Open Library",
@@ -241,6 +246,59 @@ def _search_open_library(query: str, limit: int = 5):
     return {"query": query, "total_found": payload.get("numFound", len(results)), "results": results}
 
 
+
+def _get_json(url, label):
+    request = urllib.request.Request(url, headers={"User-Agent": "INTENT-Workspace/1.0", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, urllib.error.HTTPError) as error:
+        raise RuntimeError(f"{label} search failed: {error}") from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise RuntimeError(f"{label} returned an invalid response.") from error
+
+
+def _search_stack_exchange(query: str, limit: int = 5):
+    params = urllib.parse.urlencode({"site":"stackoverflow","q":query,"pagesize":min(max(limit,1),10),"order":"desc","sort":"relevance"})
+    payload = _get_json(f"https://api.stackexchange.com/2.3/search/advanced?{params}", "Stack Exchange")
+    return {"query":query,"results":[{"title":x.get("title"),"score":x.get("score"),"answer_count":x.get("answer_count"),"is_answered":x.get("is_answered"),"tags":x.get("tags",[])[:6],"url":x.get("link")} for x in payload.get("items",[])[:limit]]}
+
+
+def _search_hacker_news(query: str, limit: int = 5):
+    params = urllib.parse.urlencode({"query":query,"tags":"story","hitsPerPage":min(max(limit,1),10)})
+    payload = _get_json(f"https://hn.algolia.com/api/v1/search?{params}", "Hacker News")
+    return {"query":query,"results":[{"title":x.get("title"),"points":x.get("points"),"comments":x.get("num_comments"),"author":x.get("author"),"url":x.get("url") or (f"https://news.ycombinator.com/item?id={x.get('objectID')}" if x.get("objectID") else None)} for x in payload.get("hits",[])[:limit]]}
+
+
+def _search_internet_archive(query: str, limit: int = 5):
+    params = urllib.parse.urlencode([("q",query),("fl[]","identifier"),("fl[]","title"),("fl[]","creator"),("fl[]","year"),("fl[]","mediatype"),("rows",min(max(limit,1),10)),("output","json")])
+    payload = _get_json(f"https://archive.org/advancedsearch.php?{params}", "Internet Archive")
+    response = payload.get("response") or {}
+    return {"query":query,"total_found":response.get("numFound",0),"results":[{"title":x.get("title"),"creator":x.get("creator"),"year":x.get("year"),"media_type":x.get("mediatype"),"url":f"https://archive.org/details/{x.get('identifier')}"} for x in response.get("docs",[])[:limit]],"note":"Check item access and rights on its page; catalogue inclusion does not guarantee free reuse."}
+
+
+def _search_wikimedia_commons(query: str, limit: int = 5):
+    params = urllib.parse.urlencode({"action":"query","generator":"search","gsrsearch":query,"gsrnamespace":6,"gsrlimit":min(max(limit,1),10),"prop":"imageinfo","iiprop":"url","iiurlwidth":640,"format":"json"})
+    payload = _get_json(f"https://commons.wikimedia.org/w/api.php?{params}", "Wikimedia Commons")
+    pages=(payload.get("query") or {}).get("pages",{})
+    return {"query":query,"results":[{"title":x.get("title"),"file_page":f"https://commons.wikimedia.org/?curid={x.get('pageid')}","image_url":((x.get("imageinfo") or [{}])[0]).get("thumburl") or ((x.get("imageinfo") or [{}])[0]).get("url"),"note":"Check the file page for licence and attribution requirements."} for x in pages.values()]}
+
+
+def _search_world_bank_indicators(query: str, limit: int = 5):
+    params=urllib.parse.urlencode({"format":"json","per_page":1000,"source":2})
+    payload=_get_json(f"https://api.worldbank.org/v2/indicator?{params}","World Bank")
+    indicators=payload[1] if isinstance(payload,list) and len(payload)>1 and isinstance(payload[1],list) else []
+    terms=[x.lower() for x in query.split() if len(x)>2]
+    matches=[]
+    for x in indicators:
+        name=x.get("name") or ""
+        if terms and all(term in name.lower() for term in terms):
+            code=x.get("id")
+            matches.append({"indicator":name,"indicator_code":code,"url":f"https://data.worldbank.org/indicator/{code}" if code else None})
+            if len(matches)>=min(max(limit,1),10): break
+    return {"query":query,"results":matches,"note":"This finds indicator definitions only; downloading values and charting are not implemented yet."}
+
+
 def execute_app_command(app_id: str, action: str, query: str):
     """Execute one supported app action; never implies private account access."""
     clean_query = query.strip()
@@ -294,5 +352,17 @@ def execute_app_command(app_id: str, action: str, query: str):
             "access": "public_read_only",
             **_search_open_library(clean_query),
         }
+
+
+    if app_id == "stack-exchange" and action == "search_questions":
+        return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_stack_exchange(clean_query)}
+    if app_id == "hacker-news" and action == "search_stories":
+        return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_hacker_news(clean_query)}
+    if app_id == "internet-archive" and action == "search_archive":
+        return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_internet_archive(clean_query)}
+    if app_id == "wikimedia-commons" and action == "search_media":
+        return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_wikimedia_commons(clean_query)}
+    if app_id == "world-bank" and action == "search_indicators":
+        return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_world_bank_indicators(clean_query)}
 
     raise ValueError("That app action is not available yet. Check GET /master/tools.")
