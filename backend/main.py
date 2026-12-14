@@ -402,6 +402,7 @@ def get_master_tools(current_user: models.User = Depends(get_current_user)):
 @app.post("/master/command")
 def run_master_command(
     request: MasterCommandRequest,
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
     """Run a supported app action through INTENT's Master AI command centre."""
@@ -433,6 +434,7 @@ def run_master_command(
 @app.post("/master/ask")
 def ask_master_agent(
     request: MasterAskRequest,
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
     """Let GPT-OSS select and execute an available app tool from natural language."""
