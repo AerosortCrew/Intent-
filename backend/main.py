@@ -124,6 +124,16 @@ def get_current_user(
     return user
 
 
+@app.get("/me")
+def get_current_user_profile(current_user: models.User = Depends(get_current_user)):
+    """Validate the saved bearer token and return the signed-in user's safe profile."""
+    return {
+        "id": current_user.id,
+        "username": current_user.username,
+        "email": current_user.email
+    }
+
+
 @app.get("/app-connections")
 def get_app_connections(
     db: Session = Depends(get_db),
