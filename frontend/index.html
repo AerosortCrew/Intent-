@@ -29,7 +29,7 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 <label for="username">Username (for new accounts)</label><input id="username" type="text" autocomplete="username" placeholder="Choose a username">
 <label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
 <label for="password">Password</label><input id="password" type="password" autocomplete="new-password" placeholder="At least 8 characters">
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px"><button id="loginBtn">Sign in</button><button id="registerBtn" type="button" style="background:linear-gradient(110deg,#247f77,#38b99e)">Create account</button></div><div id="loginStatus" class="status" aria-live="polite"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px"><button id="loginBtn">Sign in</button><button id="registerBtn" type="button" style="background:linear-gradient(110deg,#247f77,#38b99e)">Create account</button></div><div style="display:flex;gap:8px;align-items:center"><div id="loginStatus" class="status" aria-live="polite" style="flex:1"></div><button id="logoutBtn" type="button" class="hidden" style="width:auto;margin-top:8px;background:#39445d">Log out</button></div>
 <div style="height:1px;background:var(--line);margin:20px 0"></div>
 <h2>Create a workspace</h2>
 <label for="goal">What do you want to accomplish?</label>
@@ -108,10 +108,35 @@ const $ = id => document.getElementById(id);
 async function api(path, options={}) {
   const headers = {"Content-Type":"application/json", ...(options.headers||{})};
   if (token) headers.Authorization = "Bearer " + token;
-  const response = await fetch(path,{...options,headers});
-  const data = await response.json().catch(()=>({detail:"Server returned an unreadable response"}));
-  if(!response.ok) throw new Error(data.detail || "Request failed ("+response.status+")");
+  let response;
+  try { response = await fetch(path,{...options,headers}); }
+  catch(error) { throw new Error("Could not reach INTENT's backend. Check that the Codespace server is running."); }
+  const raw = await response.text();
+  let data;
+  try { data = raw ? JSON.parse(raw) : {}; }
+  catch { 
+    const preview = raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,180);
+    throw new Error("Server returned non-JSON ("+response.status+"). "+(preview||"Empty response"));
+  }
+  if(!response.ok) {
+    if(response.status===401){clearSavedSession("Your session expired. Please sign in again.");}
+    throw new Error(data.detail || data.message || "Request failed ("+response.status+")");
+  }
   return data;
+}
+const SESSION_KEY="intent_session_token_v1";
+function clearSavedSession(message="Signed out.") {
+  token="";
+  try { localStorage.removeItem(SESSION_KEY); } catch {}
+  $("createBtn").disabled=true; $("commandBtn").disabled=true; $("chatSendBtn").disabled=true;
+  $("loginStatus").textContent=message;
+  $("logoutBtn").classList.add("hidden");
+}
+function saveSession(value) {
+  token=value;
+  try { localStorage.setItem(SESSION_KEY,value); }
+  catch { $("loginStatus").textContent="Signed in, but this browser blocked session storage. You may need to sign in again."; }
+  $("logoutBtn").classList.remove("hidden");
 }
 async function refreshGoogleStatus(){
   if(!token) return;
@@ -151,10 +176,23 @@ async function signIn(){
   const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus(); loadSavedWorkspaces();
+    saveSession(data.access_token); $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus(); loadSavedWorkspaces();
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
+}
+$("logoutBtn").addEventListener("click",()=>{clearSavedSession("You have been logged out.");activeWorkspaceId=null;$("workspaceChat").classList.add("hidden");$("output").innerHTML='<div class="empty">Sign in and create a workspace.</div>';});
+async function restoreSession(){
+  let saved=""; try { saved=localStorage.getItem(SESSION_KEY)||""; } catch {}
+  if(!saved)return;
+  token=saved; $("loginStatus").textContent="Restoring your session…";
+  try {
+    const me=await api("/me");
+    $("createBtn").disabled=false; $("commandBtn").disabled=false;
+    $("loginStatus").textContent="Welcome back, "+(me.username||"").toString()+". You are still signed in.";
+    $("logoutBtn").classList.remove("hidden");
+    await refreshGoogleStatus(); await loadSavedWorkspaces();
+  } catch(error) { clearSavedSession("Please sign in again: "+error.message); }
 }
 $("loginBtn").addEventListener("click",signIn);
 $("registerBtn").addEventListener("click",async()=>{
@@ -358,7 +396,7 @@ function safeUrl(name){
 }
 if(new URLSearchParams(window.location.search).get("google")==="connected"){history.replaceState({}, "", "/app/");}
 if(new URLSearchParams(window.location.search).get("google")==="denied"){$("googleStatus").textContent="Google connection was cancelled.";}
-(async()=>{try{const data=await api("/apps");$("appCount").textContent=data.total+" applications · "+data.categories.length+" categories";$("apps").innerHTML=data.categories.map(cat=>{const items=data.applications.filter(a=>a.category===cat);return '<article class="panel"><h3>'+escapeHtml(cat)+'</h3>'+items.map(a=>'<a class="app" href="'+escapeHtml(a.url)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join('')+'</article>'}).join('')}catch(e){$("appCount").textContent="Could not load applications"}})();
+(async()=>{await restoreSession();try{const data=await api("/apps");$("appCount").textContent=data.total+" applications · "+data.categories.length+" categories";$("apps").innerHTML=data.categories.map(cat=>{const items=data.applications.filter(a=>a.category===cat);return '<article class="panel"><h3>'+escapeHtml(cat)+'</h3>'+items.map(a=>'<a class="app" href="'+escapeHtml(a.url)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join('')+'</article>'}).join('')}catch(e){$("appCount").textContent="Could not load applications"}})();
 </script>
 </body>
 </html>
