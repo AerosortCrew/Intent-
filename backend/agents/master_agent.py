@@ -376,6 +376,16 @@ Do not invent tools, app IDs, actions, permissions, or capabilities. Never claim
 If the requested operation needs an app action that is not implemented, return app_id="none", action="none", query="" and explain the limitation honestly.
 For create_document, encode the title, then a newline, ---, then the requested document content in query.
 For create_spreadsheet, encode the title, then a newline, ---, then JSON row arrays in query when data is provided.
+Tool selection guide:
+- Ordinary conversation, questions, brainstorming, or follow-up discussion: intent-native / chat_response.
+- Build or fix code: intent-native / generate_code.
+- Poster, logo, visual concept, or design direction: intent-native / create_design_brief.
+- Analyse a dataset supplied in the message or earlier conversation: intent-native / analyze_data.
+- Write a report, notes, or document draft: intent-native / draft_document.
+- Explain a subject or create study material: intent-native / create_learning_material.
+- Draft an email or other communication: intent-native / draft_message. Do not send it.
+- Create slide-by-slide content: intent-native / create_presentation_content.
+- Use an external app only when an implemented action in the tool list can actually perform the requested operation.
 Extract a concise query or content payload from the latest request and conversation context.
 Return ONLY this JSON object:
 {{"app_id":"wikipedia","action":"search","query":"robotics","reason":"Why this tool fits"}}
@@ -424,7 +434,7 @@ Return ONLY this JSON object:
             return {
                 "app_id": app_id,
                 "action": action,
-                "query": query.strip()[:500],
+                "query": query.strip()[:6000],
                 "reason": str(result.get("reason", ""))[:300],
                 "model": model_override or os.getenv(provider["model"], provider["default_model"]),
                 "provider": provider["name"],
