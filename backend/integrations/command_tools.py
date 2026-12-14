@@ -11,6 +11,21 @@ from integrations.google_workspace import list_drive_files, create_google_doc, c
 
 AVAILABLE_COMMAND_TOOLS = [
     {
+        "app_id": "intent-native",
+        "app_name": "INTENT Master Agent",
+        "actions": [
+            "generate_code",
+            "create_design_brief",
+            "analyze_data",
+            "draft_document",
+            "create_learning_material",
+            "draft_message",
+            "create_presentation_content",
+        ],
+        "access": "intent_native",
+        "description": "Create code, design briefs, data analysis, document drafts, learning materials, communication drafts, and presentation outlines directly in INTENT chat. These outputs are generated in INTENT and are not automatically written into external apps.",
+    },
+    {
         "app_id": "wikipedia",
         "app_name": "Wikipedia",
         "actions": ["search"],
@@ -413,11 +428,20 @@ def _search_world_bank_indicators(query: str, limit: int = 5):
     return {"query":query,"results":matches,"note":"This finds indicator definitions only; downloading values and charting are not implemented yet."}
 
 
-def execute_app_command(app_id: str, action: str, query: str, google_access_token: str = None):
+def execute_app_command(app_id: str, action: str, query: str, google_access_token: str = None, workspace_goal: str = "", conversation_context: str = ""):
     """Execute one supported app action; never implies private account access."""
     clean_query = query.strip()
     if not clean_query:
         raise ValueError("Please enter a search query.")
+
+    if app_id == "intent-native":
+        from agents.master_agent import generate_native_output
+        return generate_native_output(
+            task=action,
+            user_request=clean_query,
+            workspace_goal=workspace_goal,
+            conversation_context=conversation_context
+        )
 
     if action == "launch_app" and app_id in _LAUNCHABLE_APPS:
         app = _LAUNCHABLE_APPS[app_id]
