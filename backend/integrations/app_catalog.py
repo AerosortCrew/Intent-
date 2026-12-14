@@ -7,7 +7,7 @@ Deeper integrations should be implemented separately and only with user consent.
 APP_CATALOG = [
     # Research
     {"id": "google-search", "name": "Google Search", "category": "Research", "url": "https://www.google.com/search", "connection": "Web link", "status": "Link available"},
-    {"id": "wikipedia", "name": "Wikipedia", "category": "Research", "url": "https://www.wikipedia.org/", "connection": "MediaWiki API possible", "status": "Link available; API integration planned"},
+    {"id": "wikipedia", "name": "Wikipedia", "category": "Research", "url": "https://www.wikipedia.org/", "connection": "Public search API connected to Master Agent (read-only)", "status": "Master Agent can search public articles; no user account connection"},
     {"id": "google-scholar", "name": "Google Scholar", "category": "Research", "url": "https://scholar.google.com/", "connection": "Web link", "status": "Link available"},
 
     # Ideas and AI
@@ -25,7 +25,7 @@ APP_CATALOG = [
     {"id": "google-docs", "name": "Google Docs", "category": "Documentation", "url": "https://docs.google.com/", "connection": "Google Docs API", "status": "Link available; API integration planned"},
 
     # Programming
-    {"id": "github", "name": "GitHub", "category": "Programming", "url": "https://github.com/", "connection": "GitHub API / OAuth", "status": "Link available; connector connected in ChatGPT"},
+    {"id": "github", "name": "GitHub", "category": "Programming", "url": "https://github.com/", "connection": "Public repository search API connected to Master Agent (read-only)", "status": "Master Agent can search public repositories; private account actions are not connected"},
     {"id": "replit", "name": "Replit", "category": "Programming", "url": "https://replit.com/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id": "stackblitz", "name": "StackBlitz", "category": "Programming", "url": "https://stackblitz.com/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id": "emergent", "name": "Emergent", "category": "Programming", "url": "https://emergent.sh/", "connection": "Web link", "status": "Link available"},
