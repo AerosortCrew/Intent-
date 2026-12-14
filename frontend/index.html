@@ -346,7 +346,8 @@ $("uploadWorkspaceFileBtn").addEventListener("click",async()=>{
     const body=new FormData();body.append("upload",file);
     const headers={};if(token)headers.Authorization="Bearer "+token;
     const response=await fetch("/workspaces/"+activeWorkspaceId+"/files",{method:"POST",headers,body});
-    const data=await response.json().catch(()=>({detail:"Server returned an unreadable response"}));
+    const raw=await response.text();let data;
+    try{data=raw?JSON.parse(raw):{}}catch{throw new Error("Upload returned non-JSON ("+response.status+"): "+raw.slice(0,160))}
     if(!response.ok)throw new Error(data.detail||"Upload failed");
     $("chatStatus").textContent=file.name+" added to workspace context.";
     $("workspaceFile").value="";
