@@ -59,3 +59,18 @@ class GoogleWorkspaceConnection(Base):
     account_email = Column(String, nullable=True)
     encrypted_credentials = Column(Text, nullable=False)
     created_at = Column(String, nullable=False)
+
+
+class WorkspaceChatMessage(Base):
+    """A persistent user or Master Agent message belonging to one workspace."""
+    __tablename__ = "workspace_chat_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    role = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    app_id = Column(String, nullable=True)
+    action = Column(String, nullable=True)
+    result_json = Column(Text, nullable=True)
+    created_at = Column(String, nullable=False)
