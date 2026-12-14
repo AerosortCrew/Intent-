@@ -146,14 +146,17 @@ $("commandBtn").addEventListener("click",async()=>{
   $("commandResults").innerHTML="";
   try{
     const data=await api("/master/ask",{method:"POST",body:JSON.stringify({message})});
-    const results=data.result?.results||[];
-    $("commandStatus").textContent="Completed · App: "+data.selected_app+" · "+results.length+" public results · "+data.model_provider+" / "+data.model;
+    const results=data.result?.results||data.result?.files||[];
+    const actionUrl=data.result?.url;
+    const actionTitle=data.result?.title||data.result?.name||"Created item";
+    const accessLabel=data.access==="user_oauth"?"Google account action":"public search";
+    $("commandStatus").textContent="Completed · App: "+data.selected_app+" · "+(results.length?results.length+" results":accessLabel)+" · "+data.model_provider+" / "+data.model;
     $("commandResults").innerHTML=results.length?'<div class="section">'+results.map(item=>{
-      const title=item.title||item.name||"Result";
-      const description=item.snippet||item.description||"";
-      const url=item.url||"#";
+      const title=item.title||item.name||item.indicator||"Result";
+      const description=item.snippet||item.description||item.summary||"";
+      const url=item.url||item.webViewLink||item.file_page||"#";
       return '<article class="panel" style="margin-top:9px"><h3>'+escapeHtml(title)+'</h3><p>'+escapeHtml(description)+'</p><a class="app" href="'+escapeHtml(url)+'" target="_blank" rel="noopener">Open result</a></article>';
-    }).join("")+'</div>':'<p class="muted">No results found. Try another instruction.</p>';
+    }).join("")+'</div>':actionUrl?'<article class="panel"><h3>'+escapeHtml(actionTitle)+'</h3><p>Created successfully in your connected Google account.</p><a class="app" href="'+escapeHtml(actionUrl)+'" target="_blank" rel="noopener">Open in Google</a></article>':'<p class="muted">No results found. Try another instruction.</p>';
   }catch(e){$("commandStatus").textContent=e.message}
   finally{btn.disabled=false;btn.textContent="Ask Master AI"}
 });
