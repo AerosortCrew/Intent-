@@ -1,7 +1,4 @@
-"""Callable public app tools for INTENT's Master AI command centre.
-
-Only explicitly implemented, read-only actions are exposed here.
-"""
+"""Callable public and user-authorised app tools for INTENT's Master AI command centre."""
 import json
 import urllib.error
 import urllib.parse
