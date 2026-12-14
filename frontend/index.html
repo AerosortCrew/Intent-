@@ -149,7 +149,7 @@ $("commandBtn").addEventListener("click",async()=>{
     const results=data.result?.results||data.result?.files||[];
     const actionUrl=data.result?.url;
     const actionTitle=data.result?.title||data.result?.name||"Created item";
-    const accessLabel=data.access==="user_oauth"?"Google account action":"public search";
+    const accessLabel=data.access==="user_oauth"?"connected account action":data.access==="api_key"?"API-key search":"public search";
     $("commandStatus").textContent="Completed · App: "+data.selected_app+" · "+(results.length?results.length+" results":accessLabel)+" · "+data.model_provider+" / "+data.model;
     $("commandResults").innerHTML=results.length?'<div class="section">'+results.map(item=>{
       const title=item.title||item.name||item.indicator||"Result";
