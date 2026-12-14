@@ -74,3 +74,17 @@ class WorkspaceChatMessage(Base):
     action = Column(String, nullable=True)
     result_json = Column(Text, nullable=True)
     created_at = Column(String, nullable=False)
+
+
+
+class WorkspaceFile(Base):
+    """Text-based files attached to a user's workspace."""
+    __tablename__ = "workspace_files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    file_type = Column(String(20), nullable=False)
+    content_text = Column(Text, nullable=False)
+    created_at = Column(String, nullable=False)
