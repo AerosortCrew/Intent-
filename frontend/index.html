@@ -36,6 +36,16 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 <textarea id="goal" placeholder="Example: Plan and build a science fair project about artificial intelligence."></textarea>
 <button id="createBtn" disabled>Generate my workspace</button>
 <p class="note">Sign in first. Your workspace is saved to your INTENT account.</p>
+<div style="height:1px;background:var(--line);margin:20px 0"></div>
+<h2>Projects</h2>
+<p class="note">Create a project now, even before starting a workspace. Add chats and workspaces whenever you're ready.</p>
+<label for="projectName">Project name</label>
+<input id="projectName" type="text" placeholder="e.g. INTENT Science Fair">
+<label for="projectInstructions">Project notes and instructions</label>
+<textarea id="projectInstructions" style="min-height:76px" placeholder="What are you building? Goals, decisions, useful links, next steps…"></textarea>
+<button id="createProjectBtn" type="button">＋ Create project</button>
+<div id="projectStatus" class="muted" style="margin-top:8px"></div>
+<div id="projectItems" class="muted" style="margin-top:10px">Sign in to load your projects.</div>
 
 </aside>
 <section class="card workspace">
@@ -47,17 +57,10 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
   <aside class="chat-sidebar">
     <div class="chat-brand">INT<span>ENT</span></div>
     <button id="newWorkspaceChatBtn" type="button">＋ New workspace</button>
-    <h3>Projects</h3>
-    <label for="projectName">New project name</label>
-    <input id="projectName" type="text" placeholder="e.g. Science Fair">
-    <label for="projectInstructions">Project instructions (shared by its chats)</label>
-    <textarea id="projectInstructions" style="min-height:76px" placeholder="Goals, rules, preferred style or background context…"></textarea>
-    <button id="createProjectBtn" type="button">＋ Create project</button>
-    <div id="projectStatus" class="muted" style="margin-top:8px"></div>
+    <h3>Current project</h3>
     <label for="projectSelect">Add current chat to project</label>
     <select id="projectSelect" style="width:100%;padding:10px;border-radius:9px;background:#0c1427;color:var(--text);border:1px solid var(--line)"><option value="">Choose a project</option></select>
     <button id="addToProjectBtn" type="button" disabled>Add current workspace</button>
-    <div id="projectItems" class="muted" style="margin-top:10px">No projects loaded.</div>
     <h3>Workspace history</h3>
     <div id="savedWorkspaceItems" class="muted">Sign in to load your workspaces.</div>
     <div class="section">
