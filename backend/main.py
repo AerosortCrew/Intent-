@@ -407,10 +407,14 @@ def run_master_command(
 ):
     """Run a supported app action through INTENT's Master AI command centre."""
     try:
+        google_access_token = None
+        if request.app_id in {"google-drive", "google-docs", "google-slides"}:
+            _, google_access_token = get_google_connection(current_user, db)
         result = execute_app_command(
             app_id=request.app_id,
             action=request.action,
-            query=request.query
+            query=request.query,
+            google_access_token=google_access_token
         )
         return {
             "status": "success",
@@ -438,10 +442,14 @@ def ask_master_agent(
         raise HTTPException(status_code=502, detail=route["error"])
 
     try:
+        google_access_token = None
+        if route["app_id"] in {"google-drive", "google-docs", "google-slides"}:
+            _, google_access_token = get_google_connection(current_user, db)
         result = execute_app_command(
             app_id=route["app_id"],
             action=route["action"],
-            query=route["query"]
+            query=route["query"],
+            google_access_token=google_access_token
         )
         return {
             "status": "success",
