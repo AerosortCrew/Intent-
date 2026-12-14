@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
@@ -19,7 +20,8 @@ from auth import (
     create_access_token,
     decode_access_token
 )
-from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest, MasterAskRequest
+from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest, MasterAskRequest, GoogleDocumentCreate, GooglePresentationCreate
+from integrations.google_workspace import (authorization_url, verify_oauth_state, exchange_code, encrypt_credentials, decrypt_credentials, google_profile, ensure_fresh_credentials, list_drive_files, create_google_doc, create_google_presentation)
 
 app = FastAPI(
     title="INTENT API",
@@ -213,6 +215,113 @@ def remove_app_access_record(
         "connection_status": "not_connected",
         "message": "Saved app access record removed."
     }
+
+
+
+
+def get_google_connection(current_user: models.User, db: Session):
+    connection = db.query(models.GoogleWorkspaceConnection).filter(
+        models.GoogleWorkspaceConnection.user_id == current_user.id
+    ).first()
+    if not connection:
+        raise HTTPException(status_code=409, detail="Connect Google Workspace first.")
+    try:
+        credentials = decrypt_credentials(connection.encrypted_credentials)
+        fresh = ensure_fresh_credentials(credentials)
+        if fresh != credentials:
+            connection.encrypted_credentials = encrypt_credentials(fresh)
+            db.commit()
+        return connection, fresh["access_token"]
+    except Exception as error:
+        raise HTTPException(status_code=502, detail=f"Google connection needs attention: {str(error)[:180]}")
+
+
+@app.get("/integrations/google/connect")
+def connect_google(current_user: models.User = Depends(get_current_user)):
+    """Start Google's OAuth consent flow for the signed-in INTENT user."""
+    try:
+        return RedirectResponse(authorization_url(current_user.id))
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+
+@app.get("/integrations/google/callback")
+def google_oauth_callback(code: str = None, state: str = None, error: str = None,
+                          db: Session = Depends(get_db)):
+    """Receive Google's OAuth callback and store encrypted credentials."""
+    if error:
+        return RedirectResponse("/app/?google=denied")
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Google OAuth callback is missing code or state.")
+    try:
+        user_id = verify_oauth_state(state)
+        credentials = exchange_code(code)
+        credentials["expires_at"] = int(__import__("time").time()) + int(credentials.get("expires_in", 3600))
+        profile = google_profile(credentials["access_token"])
+        existing = db.query(models.GoogleWorkspaceConnection).filter(
+            models.GoogleWorkspaceConnection.user_id == user_id
+        ).first()
+        encrypted = encrypt_credentials(credentials)
+        if existing:
+            existing.encrypted_credentials = encrypted
+            existing.account_email = profile.get("email")
+            existing.created_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        else:
+            db.add(models.GoogleWorkspaceConnection(
+                user_id=user_id,
+                account_email=profile.get("email"),
+                encrypted_credentials=encrypted,
+                created_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+            ))
+        db.commit()
+        return RedirectResponse("/app/?google=connected")
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(status_code=502, detail=f"Google connection failed: {str(error)[:180]}")
+
+
+@app.get("/integrations/google/status")
+def google_connection_status(db: Session = Depends(get_db),
+                             current_user: models.User = Depends(get_current_user)):
+    connection = db.query(models.GoogleWorkspaceConnection).filter(
+        models.GoogleWorkspaceConnection.user_id == current_user.id
+    ).first()
+    return {"connected": bool(connection),
+            "account_email": connection.account_email if connection else None}
+
+
+@app.delete("/integrations/google")
+def disconnect_google(db: Session = Depends(get_db),
+                      current_user: models.User = Depends(get_current_user)):
+    connection = db.query(models.GoogleWorkspaceConnection).filter(
+        models.GoogleWorkspaceConnection.user_id == current_user.id
+    ).first()
+    if connection:
+        db.delete(connection)
+        db.commit()
+    return {"connected": False, "message": "Google credentials removed from INTENT."}
+
+
+@app.get("/integrations/google/drive/files")
+def google_drive_files(q: str = "", db: Session = Depends(get_db),
+                       current_user: models.User = Depends(get_current_user)):
+    _, access_token = get_google_connection(current_user, db)
+    return list_drive_files(access_token, q)
+
+
+@app.post("/integrations/google/docs")
+def google_docs_create(request: GoogleDocumentCreate, db: Session = Depends(get_db),
+                       current_user: models.User = Depends(get_current_user)):
+    _, access_token = get_google_connection(current_user, db)
+    return create_google_doc(access_token, request.title, request.content)
+
+
+@app.post("/integrations/google/slides")
+def google_slides_create(request: GooglePresentationCreate, db: Session = Depends(get_db),
+                         current_user: models.User = Depends(get_current_user)):
+    _, access_token = get_google_connection(current_user, db)
+    return create_google_presentation(access_token, request.title)
 
 
 @app.get("/me", response_model=UserResponse)
