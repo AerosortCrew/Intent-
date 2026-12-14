@@ -446,6 +446,37 @@ Return ONLY this JSON object:
 
 
 
+def understand_workflow(message: str, conversation_context: str = "", workspace_goal: str = ""):
+    """Plan up to three validated actions; later actions receive earlier outputs."""
+    from integrations.command_tools import AVAILABLE_COMMAND_TOOLS
+    safe_tools = []
+    for tool in AVAILABLE_COMMAND_TOOLS:
+        actions = [a for a in tool["actions"] if a not in {"create_document", "create_presentation", "create_spreadsheet", "launch_app"}]
+        if actions:
+            safe_tools.append({"app_id": tool["app_id"], "actions": actions, "description": tool["description"]})
+    prompt = f'''WORKSPACE GOAL:\n{workspace_goal or "Not supplied"}\n\nRECENT CONVERSATION AND FILE CONTEXT:\n{conversation_context or "No previous context"}\n\nLATEST REQUEST:\n{message}\n\nAVAILABLE SAFE ACTIONS:\n{json.dumps(safe_tools, ensure_ascii=False)}\n\nPlan the smallest useful workflow of 1 to 3 steps. Use only listed actions. Research first when useful, then use intent-native to synthesise actual earlier results. The backend passes prior outputs to later steps. For ordinary chat use intent-native/chat_response. Never invent permissions or use external account write actions. Return only JSON: {\"steps\":[{\"app_id\":\"wikipedia\",\"action\":\"search\",\"query\":\"topic\",\"purpose\":\"research\"}],\"reason\":\"short reason\"}'''
+    errors = []
+    for provider in PROVIDERS:
+        try:
+            result = call_provider(provider, prompt, system_instruction="You are INTENT's workflow planner. Use only listed safe actions. Return valid JSON.", model_override=os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b") if provider["name"] == "OpenRouter" else None)
+            steps = result.get("steps")
+            if not isinstance(steps, list) or not 1 <= len(steps) <= 3:
+                raise RuntimeError("Workflow must contain one to three steps.")
+            allowed = {(tool["app_id"], action) for tool in safe_tools for action in tool["actions"]}
+            clean = []
+            for step in steps:
+                if not isinstance(step, dict) or (step.get("app_id"), step.get("action")) not in allowed:
+                    raise RuntimeError("Workflow contains an unsupported action.")
+                query = step.get("query")
+                if not isinstance(query, str) or not query.strip():
+                    raise RuntimeError("Workflow step is missing its query.")
+                clean.append({"app_id": step["app_id"], "action": step["action"], "query": query.strip()[:5000], "purpose": str(step.get("purpose", ""))[:240]})
+            return {"steps": clean, "reason": str(result.get("reason", ""))[:300], "provider": provider["name"]}
+        except Exception as error:
+            errors.append(provider["name"] + ": " + str(error)[:160])
+    return {"error": "Workflow planning failed. " + " | ".join(errors)}
+
+
 def generate_native_output(task: str, user_request: str, workspace_goal: str = "", conversation_context: str = ""):
     """Generate a useful in-chat artefact with the configured Master AI model."""
     task_guidance = {
