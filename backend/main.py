@@ -20,7 +20,7 @@ from auth import (
     create_access_token,
     decode_access_token
 )
-from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest, MasterAskRequest, GoogleDocumentCreate, GooglePresentationCreate
+from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest, MasterAskRequest, GoogleDocumentCreate, GooglePresentationCreate, WorkspaceChatRequest
 from integrations.google_workspace import (authorization_url, verify_oauth_state, exchange_code, encrypt_credentials, decrypt_credentials, google_profile, ensure_fresh_credentials, list_drive_files, create_google_doc, create_google_presentation)
 
 app = FastAPI(
@@ -391,6 +391,144 @@ def get_workspaces(
         }
         for workspace in workspaces
     ]
+
+
+@app.get("/workspaces/{workspace_id}/chat")
+def get_workspace_chat(
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    workspace = db.query(models.Workspace).filter(
+        models.Workspace.id == workspace_id,
+        models.Workspace.owner_id == current_user.id
+    ).first()
+    if not workspace:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    messages = db.query(models.WorkspaceChatMessage).filter(
+        models.WorkspaceChatMessage.workspace_id == workspace_id,
+        models.WorkspaceChatMessage.user_id == current_user.id
+    ).order_by(models.WorkspaceChatMessage.id.asc()).all()
+    return {
+        "workspace_id": workspace_id,
+        "messages": [{
+            "id": item.id,
+            "role": item.role,
+            "content": item.content,
+            "app_id": item.app_id,
+            "action": item.action,
+            "result": json.loads(item.result_json) if item.result_json else None,
+            "created_at": item.created_at
+        } for item in messages]
+    }
+
+
+@app.post("/workspaces/{workspace_id}/chat")
+def send_workspace_chat(
+    workspace_id: int,
+    request: WorkspaceChatRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Save a chat turn, route it through Master Agent, execute one authorised tool, and save its output."""
+    workspace = db.query(models.Workspace).filter(
+        models.Workspace.id == workspace_id,
+        models.Workspace.owner_id == current_user.id
+    ).first()
+    if not workspace:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    user_message = models.WorkspaceChatMessage(
+        workspace_id=workspace_id,
+        user_id=current_user.id,
+        role="user",
+        content=request.message.strip(),
+        created_at=now
+    )
+    db.add(user_message)
+    db.commit()
+
+    previous = db.query(models.WorkspaceChatMessage).filter(
+        models.WorkspaceChatMessage.workspace_id == workspace_id,
+        models.WorkspaceChatMessage.user_id == current_user.id
+    ).order_by(models.WorkspaceChatMessage.id.desc()).limit(12).all()
+    previous.reverse()
+    context_lines = [f"{item.role}: {item.content}" for item in previous[:-1]]
+    conversation_context = "\n".join(context_lines)
+
+    route = understand_command(
+        request.message,
+        conversation_context=conversation_context,
+        workspace_goal=workspace.goal
+    )
+
+    if "error" in route:
+        assistant_text = route["error"]
+        assistant_message = models.WorkspaceChatMessage(
+            workspace_id=workspace_id,
+            user_id=current_user.id,
+            role="assistant",
+            content=assistant_text,
+            created_at=datetime.now(timezone.utc).isoformat()
+        )
+        db.add(assistant_message)
+        db.commit()
+        return {"status": "needs_attention", "assistant_message": assistant_text, "result": None}
+
+    try:
+        google_access_token = None
+        if route["app_id"] in {"google-drive", "google-docs", "google-slides", "google-sheets"}:
+            _, google_access_token = get_google_connection(current_user, db)
+        result = execute_app_command(
+            app_id=route["app_id"],
+            action=route["action"],
+            query=route["query"],
+            google_access_token=google_access_token
+        )
+        app_info = next((item for item in APP_CATALOG if item["id"] == route["app_id"]), None)
+        app_name = app_info["name"] if app_info else route["app_id"]
+        if result.get("access") == "launch_only":
+            assistant_text = f"I can open {app_name}, but this is a launch-only handoff. I cannot read or change its content from INTENT yet."
+        elif result.get("results") is not None or result.get("files") is not None:
+            count = len(result.get("results") or result.get("files") or [])
+            assistant_text = f"I used {app_name} to complete the available search. I found {count} result(s). The results are shown below."
+        elif result.get("url"):
+            assistant_text = f"I completed the available action in {app_name}. You can open the result below."
+        elif result.get("content"):
+            assistant_text = f"I retrieved the requested content from {app_name}. It is shown below."
+        else:
+            assistant_text = f"I ran the {route['action'].replace('_', ' ')} action with {app_name}. The output is shown below."
+        status = "success"
+    except Exception as error:
+        result = {"error": str(error)[:300], "access": "unavailable"}
+        assistant_text = f"I couldn't complete that action: {str(error)[:250]}"
+        status = "needs_attention"
+
+    assistant_message = models.WorkspaceChatMessage(
+        workspace_id=workspace_id,
+        user_id=current_user.id,
+        role="assistant",
+        content=assistant_text,
+        app_id=route["app_id"],
+        action=route["action"],
+        result_json=json.dumps(result, ensure_ascii=False),
+        created_at=datetime.now(timezone.utc).isoformat()
+    )
+    db.add(assistant_message)
+    db.commit()
+    db.refresh(assistant_message)
+
+    return {
+        "status": status,
+        "assistant_message": assistant_text,
+        "selected_app": route["app_id"],
+        "selected_action": route["action"],
+        "access": result.get("access", "public_read_only"),
+        "result": result,
+        "message_id": assistant_message.id
+    }
 
 
 @app.get("/master/tools")
