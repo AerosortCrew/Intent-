@@ -15,7 +15,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,te
 button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(110deg,var(--accent),#5b9cff);color:white;font-weight:700;cursor:pointer;width:100%;margin-top:14px}button:disabled{opacity:.6;cursor:wait}
 .note,.muted{color:var(--muted);font-size:13px}.status{margin-top:12px;color:var(--accent2);font-size:13px;overflow-wrap:anywhere}.workspace{min-height:340px}.empty{border:1px dashed #435171;border-radius:14px;padding:34px;text-align:center;color:var(--muted)}
 .topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{font-size:12px;color:var(--accent2);border:1px solid #28645f;padding:4px 9px;border-radius:99px}
-.summary{color:var(--muted);margin:8px 0 20px}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.panel{background:#0d162a;border:1px solid var(--line);border-radius:13px;padding:15px}.panel h3{font-size:15px;margin:0 0 6px}.panel p{font-size:13px;color:var(--muted);margin:0 0 12px}.app{display:inline-block;margin:4px 5px 0 0;padding:5px 8px;border-radius:7px;background:#202b49;color:#e9edff;text-decoration:none;font-size:12px}.section{margin-top:20px}.section h3{font-size:16px}.workflow{padding:12px 0;border-bottom:1px solid var(--line)}.workflow:last-child{border:0}.workflow ol{padding-left:22px;color:var(--muted)}.steps{color:var(--muted);padding-left:20px}.hidden{display:none}
+.summary{color:var(--muted);margin:8px 0 20px}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.panel{background:#0d162a;border:1px solid var(--line);border-radius:13px;padding:15px}.panel h3{font-size:15px;margin:0 0 6px}.panel p{font-size:13px;color:var(--muted);margin:0 0 12px}.app{display:inline-block;margin:4px 5px 0 0;padding:5px 8px;border-radius:7px;background:#202b49;color:#e9edff;text-decoration:none;font-size:12px}.section{margin-top:20px}.section h3{font-size:16px}.workflow{padding:12px 0;border-bottom:1px solid var(--line)}.workflow:last-child{border:0}.workflow ol{padding-left:22px;color:var(--muted)}.steps{color:var(--muted);padding-left:20px}.hidden{display:none}.chat-shell{margin-top:20px}.chat-log{display:flex;flex-direction:column;gap:12px;max-height:560px;overflow:auto;padding:14px;background:#0b1325;border:1px solid var(--line);border-radius:13px}.chat-message{max-width:88%;padding:12px 14px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere}.chat-message.user{align-self:flex-end;background:#35416b}.chat-message.assistant{align-self:flex-start;background:#17243b;border:1px solid #2b3b5c}.chat-message .muted{display:block;margin-top:6px}.chat-composer{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:end}.chat-composer textarea{min-height:58px;max-height:150px}.chat-composer button{margin:0;height:48px}.chat-result{margin-top:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#101b30}.chat-result a{color:#a9c6ff}.chat-result pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}@media(max-width:560px){.chat-composer{grid-template-columns:1fr}.chat-composer button{height:auto}} 
 @media(max-width:780px){.layout{grid-template-columns:1fr}header{padding:18px 20px}main{margin:24px auto}}
 </style>
 </head>
@@ -42,6 +42,16 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 <div id="output" style="margin-top:18px"><div class="empty">Your workspace will appear here after you sign in and enter a goal.</div></div>
 </section>
 </div>
+<section id="workspaceChat" class="card section chat-shell hidden">
+  <div class="topline"><h2 style="margin:0">INTENT Master Agent</h2><span class="pill">Workspace conversation</span></div>
+  <p class="note">Chat naturally. Master Agent uses the workspace goal and recent messages to choose from tools that are actually implemented.</p>
+  <div id="chatLog" class="chat-log" aria-live="polite"><div class="empty">Your workspace conversation will appear here.</div></div>
+  <div class="chat-composer">
+    <textarea id="chatInput" placeholder="Tell INTENT what to research, create, analyse or build…"></textarea>
+    <button id="chatSendBtn" type="button" disabled>Send</button>
+  </div>
+  <div id="chatStatus" class="status" aria-live="polite"></div>
+</section>
 <section class="card section">
   <h2>Master AI command centre</h2>
   <p class="note">Tell GPT-OSS what you want done. It chooses an implemented app tool and runs it. Current integrations are public, read-only searches.</p>
@@ -72,6 +82,7 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 </main>
 <script>
 let token = "";
+let activeWorkspaceId = null;
 const $ = id => document.getElementById(id);
 async function api(path, options={}) {
   const headers = {"Content-Type":"application/json", ...(options.headers||{})};
@@ -119,7 +130,7 @@ async function signIn(){
   const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus();
+    token=data.access_token; $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus();
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
@@ -163,10 +174,88 @@ $("commandBtn").addEventListener("click",async()=>{
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
   const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
-  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});renderWorkspace(data.result)}
+  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();$("chatInput").focus()}
   catch(e){$("output").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent="Generate my workspace"}
 });
+
+function renderChatMessage(message){
+  const bubble=document.createElement("div");
+  bubble.className="chat-message "+(message.role==="user"?"user":"assistant");
+  const textNode=document.createElement("div");
+  textNode.textContent=message.content||"";
+  bubble.appendChild(textNode);
+  if(message.result){
+    const result=document.createElement("div");
+    result.className="chat-result";
+    const payload=message.result;
+    const items=payload.results||payload.files||[];
+    if(items.length){
+      const list=document.createElement("div");
+      items.forEach(item=>{
+        const entry=document.createElement("div");
+        entry.style.marginBottom="10px";
+        const title=document.createElement("strong");
+        title.textContent=item.title||item.name||item.indicator||"Result";
+        entry.appendChild(title);
+        const desc=document.createElement("p");
+        desc.className="muted";
+        desc.textContent=item.snippet||item.description||item.summary||item.channel||"";
+        entry.appendChild(desc);
+        const href=item.url||item.webViewLink||item.file_page;
+        if(href){const link=document.createElement("a");link.href=href;link.target="_blank";link.rel="noopener";link.textContent="Open result";entry.appendChild(link)}
+        list.appendChild(entry);
+      });
+      result.appendChild(list);
+    }else if(payload.content){
+      const pre=document.createElement("pre");pre.textContent=payload.content;result.appendChild(pre);
+      if(payload.url){const link=document.createElement("a");link.href=payload.url;link.target="_blank";link.rel="noopener";link.textContent="Open source";result.appendChild(link)}
+    }else if(payload.url){
+      const link=document.createElement("a");link.href=payload.url;link.target="_blank";link.rel="noopener";link.textContent=payload.access==="launch_only"?"Open application":"Open created item";result.appendChild(link);
+    }else if(payload.error){
+      const error=document.createElement("p");error.textContent=payload.error;result.appendChild(error);
+    }else{
+      const pre=document.createElement("pre");pre.textContent=JSON.stringify(payload,null,2);result.appendChild(pre);
+    }
+    bubble.appendChild(result);
+  }
+  $("chatLog").appendChild(bubble);
+}
+async function loadWorkspaceChat(){
+  if(!activeWorkspaceId)return;
+  const data=await api("/workspaces/"+activeWorkspaceId+"/chat");
+  $("chatLog").innerHTML="";
+  if(!data.messages.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Workspace ready. Ask Master Agent to research, code, create, analyse or organise something."; $("chatLog").appendChild(empty);return}
+  data.messages.forEach(renderChatMessage);
+  $("chatLog").scrollTop=$("chatLog").scrollHeight;
+}
+async function sendWorkspaceChat(){
+  const message=$("chatInput").value.trim();
+  if(!activeWorkspaceId||message.length<2)return;
+  $("chatSendBtn").disabled=true;
+  $("chatInput").disabled=true;
+  $("chatStatus").textContent="Master Agent is understanding your request and checking available app tools…";
+  const userBubble={role:"user",content:message};
+  const empty=$("chatLog").querySelector(".empty");if(empty)empty.remove();
+  renderChatMessage(userBubble);
+  $("chatInput").value="";
+  try{
+    const data=await api("/workspaces/"+activeWorkspaceId+"/chat",{method:"POST",body:JSON.stringify({message})});
+    renderChatMessage({role:"assistant",content:data.assistant_message,result:data.result});
+    $("chatStatus").textContent=data.status==="success"?"Action finished.":"Master Agent needs your attention; see its response.";
+  }catch(error){
+    renderChatMessage({role:"assistant",content:"I couldn't process that message: "+error.message});
+    $("chatStatus").textContent=error.message;
+  }finally{
+    $("chatSendBtn").disabled=false;
+    $("chatInput").disabled=false;
+    $("chatInput").focus();
+    $("chatLog").scrollTop=$("chatLog").scrollHeight;
+  }
+}
+$("chatSendBtn").addEventListener("click",sendWorkspaceChat);
+$("chatInput").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendWorkspaceChat()}});
+
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function renderWorkspace(w){
   const panels=(w.workspace_layout?.panels||[]).map(p=>'<article class="panel"><h3>'+escapeHtml(p.title)+'</h3><p>'+escapeHtml(p.purpose)+'</p>'+((p.recommended_apps||[]).map(a=>'<a class="app" href="'+safeUrl(a.name)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join(''))+'</article>').join('');
