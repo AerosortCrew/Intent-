@@ -9,19 +9,21 @@ from integrations.master_tools import get_master_agent_context
 
 PROVIDERS = [
     {
-        "name": "OpenRouter",
-        "url": "https://openrouter.ai/api/v1/chat/completions",
-        "key": "OPENROUTER_API_KEY",
-        "model": "OPENROUTER_MODEL",
-        "default_model": "openrouter/free",
-    },
-    {
         "name": "Groq",
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "key": "GROQ_API_KEY",
         "model": "GROQ_MODEL",
         "default_model": "openai/gpt-oss-120b",
     },
+
+    {
+        "name": "OpenRouter",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "key": "OPENROUTER_API_KEY",
+        "model": "OPENROUTER_MODEL",
+        "default_model": "openrouter/free",
+    },
+
 ]
 
 
@@ -430,10 +432,11 @@ Return ONLY this JSON object:
     openrouter = next((p for p in PROVIDERS if p["name"] == "OpenRouter"), None)
     groq = next((p for p in PROVIDERS if p["name"] == "Groq"), None)
     ordered = []
-    if openrouter:
-        ordered.append((openrouter, os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b")))
+    # Groq is tried first because the configured OpenRouter key may have exhausted its budget.
     if groq:
         ordered.append((groq, None))
+    if openrouter:
+        ordered.append((openrouter, os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b")))
 
     for provider, model_override in ordered:
         try:
@@ -481,35 +484,190 @@ Return ONLY this JSON object:
 
 
 
+def _direct_intent_action(message: str):
+    """Choose common INTENT-native tasks without spending an extra AI call."""
+    text = message.lower()
+
+    if any(word in text for word in ("write code", "generate code", "debug", "fix this code", "program", "python", "javascript")):
+        return "generate_code"
+    if any(word in text for word in ("design a", "design brief", "poster", "logo", "visual concept")):
+        return "create_design_brief"
+    if any(word in text for word in ("analyse this data", "analyze this data", "dataset", "spreadsheet analysis", "data analysis")):
+        return "analyze_data"
+    if any(word in text for word in ("write a report", "write notes", "make notes", "draft a document", "create a document")):
+        return "draft_document"
+    if any(word in text for word in ("teach me", "explain", "learn about", "study material", "practice questions", "quiz me")):
+        return "create_learning_material"
+    if any(word in text for word in ("email", "message to", "draft a message")):
+        return "draft_message"
+    if any(word in text for word in ("presentation", "slides", "slide deck")):
+        return "create_presentation_content"
+    return "chat_response"
+
+
+def _direct_external_search(message: str):
+    """Recognise explicit public-search requests without invoking an AI planner."""
+    text = message.lower()
+    search_intent = any(word in text for word in ("search", "find sources", "look up", "research"))
+    if not search_intent:
+        return None
+
+    if "wikipedia" in text:
+        return ("wikipedia", "search")
+    if "arxiv" in text or "preprint" in text:
+        return ("arxiv", "search_papers")
+    if "openalex" in text or "academic paper" in text or "scholarly" in text:
+        return ("openalex", "search_works")
+    if "crossref" in text or "publication" in text or "doi" in text:
+        return ("crossref", "search_publications")
+    if "github" in text and any(word in text for word in ("repository", "repositories", "repo", "project")):
+        return ("github", "search_repositories")
+    if "youtube" in text and any(word in text for word in ("video", "videos")):
+        return ("youtube", "search_videos")
+    if "book" in text and ("search" in text or "find" in text):
+        return ("open-library", "search_books")
+
+    # Generic research requests use the academic works index; the user can
+    # name a preferred source (Wikipedia, arXiv, etc.) to choose another tool.
+    if "research" in text or "find sources" in text:
+        return ("openalex", "search_works")
+    return None
+
+
 def understand_workflow(message: str, conversation_context: str = "", workspace_goal: str = ""):
-    """Plan up to three validated actions; later actions receive earlier outputs."""
+    """Use a no-planner fast path for ordinary chat; plan only genuine multi-app work."""
     from integrations.command_tools import AVAILABLE_COMMAND_TOOLS
+
+    message = (message or "").strip()
+    if not message:
+        return {"error": "Please enter a message for INTENT."}
+
+    lower = message.lower()
+    explicit_multi_app = any(phrase in lower for phrase in (
+        "multi-app", "multiple apps", "across apps", "full workflow",
+        "end-to-end workflow", "use one app then", "from research to",
+        "research then create", "search and create a presentation",
+        "search and write notes",
+    ))
+
+    # Most chat messages need only one model call: the final INTENT response.
+    if not explicit_multi_app:
+        external = _direct_external_search(message)
+        if external:
+            app_id, action = external
+            return {
+                "steps": [{
+                    "app_id": app_id,
+                    "action": action,
+                    "query": message[:5000],
+                    "purpose": "Search public sources requested by the user.",
+                }],
+                "reason": "Direct public search; no separate AI workflow-planning call was needed.",
+                "provider": "deterministic_router",
+            }
+
+        task = _direct_intent_action(message)
+        return {
+            "steps": [{
+                "app_id": "intent-native",
+                "action": task,
+                "query": message[:5000],
+                "purpose": "Handle the request directly inside INTENT.",
+            }],
+            "reason": "Direct INTENT routing; skipped the extra AI planner call.",
+            "provider": "deterministic_router",
+        }
+
     safe_tools = []
     for tool in AVAILABLE_COMMAND_TOOLS:
-        actions = [a for a in tool["actions"] if a not in {"create_document", "create_presentation", "create_spreadsheet", "launch_app"}]
+        actions = [a for a in tool["actions"] if a not in {
+            "create_document", "create_presentation", "create_spreadsheet", "launch_app"
+        }]
         if actions:
-            safe_tools.append({"app_id": tool["app_id"], "actions": actions, "description": tool["description"]})
-    prompt = f'''WORKSPACE GOAL:\n{workspace_goal or "Not supplied"}\n\nRECENT CONVERSATION AND FILE CONTEXT:\n{conversation_context or "No previous context"}\n\nLATEST REQUEST:\n{message}\n\nAVAILABLE SAFE ACTIONS:\n{json.dumps(safe_tools, ensure_ascii=False)}\n\nPlan the smallest useful workflow of 1 to 3 steps. Use only listed actions. Research first when useful, then use intent-native to synthesise actual earlier results. The backend passes prior outputs to later steps. For ordinary chat use intent-native/chat_response. Never invent permissions or use external account write actions. Return only JSON with keys steps (an array of app_id, action, query and purpose objects) and reason (a short string).'''
+            safe_tools.append({
+                "app_id": tool["app_id"],
+                "actions": actions,
+                "description": tool["description"],
+            })
+
+    prompt = f'''WORKSPACE GOAL:
+{workspace_goal or "Not supplied"}
+
+RECENT CONVERSATION AND FILE CONTEXT:
+{conversation_context or "No previous context"}
+
+LATEST REQUEST:
+{message}
+
+AVAILABLE SAFE ACTIONS:
+{json.dumps(safe_tools, ensure_ascii=False)}
+
+Plan the smallest useful workflow of 1 to 3 steps. Use only listed actions.
+Every step MUST contain a non-empty query. Use the user's latest request as
+the query when no narrower query is necessary. For ordinary chat use
+intent-native/chat_response. Return only JSON with keys steps (array of
+app_id, action, query and purpose objects) and reason (short string).'''
     errors = []
+
+    # Groq first; OpenRouter is a fallback if Groq is unavailable.
     for provider in PROVIDERS:
         try:
-            result = call_provider(provider, prompt, system_instruction="You are INTENT's workflow planner. Use only listed safe actions. Return valid JSON.", model_override=os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b") if provider["name"] == "OpenRouter" else None)
+            result = call_provider(
+                provider,
+                prompt,
+                system_instruction=(
+                    "You are INTENT's workflow planner. Use only listed safe actions. "
+                    "Every step must have a non-empty query. Return valid JSON."
+                ),
+                model_override=(
+                    os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b")
+                    if provider["name"] == "OpenRouter" else None
+                ),
+            )
             steps = result.get("steps")
             if not isinstance(steps, list) or not 1 <= len(steps) <= 3:
                 raise RuntimeError("Workflow must contain one to three steps.")
-            allowed = {(tool["app_id"], action) for tool in safe_tools for action in tool["actions"]}
+
+            allowed = {
+                (tool["app_id"], action)
+                for tool in safe_tools
+                for action in tool["actions"]
+            }
             clean = []
             for step in steps:
                 if not isinstance(step, dict) or (step.get("app_id"), step.get("action")) not in allowed:
                     raise RuntimeError("Workflow contains an unsupported action.")
                 query = step.get("query")
+                # Recover safely from a model that omitted query instead of
+                # failing the whole request; use the actual user's message.
                 if not isinstance(query, str) or not query.strip():
-                    raise RuntimeError("Workflow step is missing its query.")
-                clean.append({"app_id": step["app_id"], "action": step["action"], "query": query.strip()[:5000], "purpose": str(step.get("purpose", ""))[:240]})
-            return {"steps": clean, "reason": str(result.get("reason", ""))[:300], "provider": provider["name"]}
+                    query = message
+                clean.append({
+                    "app_id": step["app_id"],
+                    "action": step["action"],
+                    "query": query.strip()[:5000],
+                    "purpose": str(step.get("purpose", ""))[:240],
+                })
+            return {
+                "steps": clean,
+                "reason": str(result.get("reason", ""))[:300],
+                "provider": provider["name"],
+            }
         except Exception as error:
             errors.append(provider["name"] + ": " + str(error)[:160])
-    return {"error": "Workflow planning failed. " + " | ".join(errors)}
+
+    # If the planner providers are unavailable, still provide a useful one-step
+    # INTENT response rather than making the chat unusable.
+    return {
+        "steps": [{
+            "app_id": "intent-native",
+            "action": _direct_intent_action(message),
+            "query": message[:5000],
+            "purpose": "Safe one-step fallback because workflow planning providers were unavailable.",
+        }],
+        "reason": "Multi-app planning was unavailable; INTENT handled the request directly. " + " | ".join(errors),
+        "provider": "deterministic_fallback",
+    }
 
 
 def generate_native_output(task: str, user_request: str, workspace_goal: str = "", conversation_context: str = ""):
