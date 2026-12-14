@@ -228,9 +228,8 @@ def get_google_connection(current_user: models.User, db: Session):
     try:
         credentials = decrypt_credentials(connection.encrypted_credentials)
         fresh = ensure_fresh_credentials(credentials)
-        if fresh != credentials:
-            connection.encrypted_credentials = encrypt_credentials(fresh)
-            db.commit()
+        connection.encrypted_credentials = encrypt_credentials(fresh)
+        db.commit()
         return connection, fresh["access_token"]
     except Exception as error:
         raise HTTPException(status_code=502, detail=f"Google connection needs attention: {str(error)[:180]}")
