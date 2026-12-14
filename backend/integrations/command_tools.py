@@ -376,7 +376,7 @@ def execute_app_command(app_id: str, action: str, query: str, google_access_toke
     if app_id == "google-docs" and action == "create_document":
         if not google_access_token:
             raise ValueError("Connect Google Workspace in INTENT before using Google Docs.")
-        parts = clean_query.split("\\n---\\n", 1)
+        parts = clean_query.split("\n---\n", 1)
         title = parts[0].strip()[:200] or "Created with INTENT"
         content = parts[1].strip() if len(parts) > 1 else ""
         return {"app_id": app_id, "action": action, "access": "user_oauth",
