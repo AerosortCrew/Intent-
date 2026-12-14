@@ -22,7 +22,7 @@ AVAILABLE_COMMAND_TOOLS = [
         "app_name": "GitHub",
         "actions": ["search_repositories", "get_repository", "read_readme"],
         "access": "public_read_only",
-        "description": "Search public GitHub repositories.",
+        "description": "Search public GitHub repositories; get public repository details using owner/repository; or read a public repository README using owner/repository. No private account access.",
     },
     {
         "app_id": "openalex",
