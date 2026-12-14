@@ -40,7 +40,7 @@ Sign in to INTENT and call the authenticated endpoint:
 
 `GET /integrations/google/connect`
 
-It redirects to Google's consent screen. After approval, Google returns to INTENT's callback and the user's OAuth credentials are encrypted before storage.
+The endpoint returns an authorization_url. Open that URL in your browser to approve access. Google then returns to INTENT's callback and the user's OAuth credentials are encrypted before storage. In the API docs, first click Authorize and sign in to INTENT, then call this endpoint and open the returned URL.
 
 The user can inspect connection status with `GET /integrations/google/status` and disconnect with `DELETE /integrations/google`.
 
