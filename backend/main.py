@@ -485,11 +485,15 @@ def send_workspace_chat(
             app_id=route["app_id"],
             action=route["action"],
             query=route["query"],
-            google_access_token=google_access_token
+            google_access_token=google_access_token,
+            workspace_goal=workspace.goal,
+            conversation_context=conversation_context
         )
         app_info = next((item for item in APP_CATALOG if item["id"] == route["app_id"]), None)
         app_name = app_info["name"] if app_info else route["app_id"]
-        if result.get("access") == "launch_only":
+        if result.get("access") == "intent_native":
+            assistant_text = f"I created this {result.get('format', 'output').replace('_', ' ')} inside INTENT. It has not been written to an external application."
+        elif result.get("access") == "launch_only":
             assistant_text = f"I can open {app_name}, but this is a launch-only handoff. I cannot read or change its content from INTENT yet."
         elif result.get("results") is not None or result.get("files") is not None:
             count = len(result.get("results") or result.get("files") or [])
