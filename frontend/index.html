@@ -280,6 +280,8 @@ body{background:#090e18;color:#edf2fb}
 .profile-wrap:hover .profile-menu,.profile-wrap:focus-within .profile-menu,.profile-wrap.menu-open .profile-menu{opacity:1;visibility:visible;transform:translateY(0)}
 .profile-menu-heading{display:flex;flex-direction:column;gap:3px;padding-bottom:13px;margin-bottom:8px;border-bottom:1px solid #26354a}
 .profile-menu-heading strong{font-size:14px;color:#f2f5fb}.profile-menu-heading span,.profile-hint{font-size:11px;color:#8291a8}.profile-menu label{margin:10px 0 5px;font-size:10px;color:#9eabc0}
+.profile-wrap.is-authenticated .profile-menu>label,.profile-wrap.is-authenticated .profile-menu>input,.profile-wrap.is-authenticated .profile-actions{display:none}
+.profile-wrap.is-authenticated .profile-foot{margin-top:4px}
 .profile-menu input{padding:10px 11px!important;font-size:12px!important;background:#0a1320!important}
 .profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.profile-actions button{margin:0!important;padding:10px 8px!important}
 .profile-actions #registerBtn{background:#1c887d!important}
@@ -487,6 +489,10 @@ function clearSavedSession(message="Signed out.") {
   $("createBtn").disabled=true; $("commandBtn").disabled=true; $("chatSendBtn").disabled=true;
   $("loginStatus").textContent=message;
   $("logoutBtn").classList.add("hidden");
+  $("projectItems").innerHTML='<p class="sidebar-empty">Sign in to see your projects.</p>';
+  $("sidebarProjectCount").textContent="0";
+  $("savedWorkspaceItems").textContent="Sign in to load your workspaces.";
+  $("profileWrap").classList.remove("is-authenticated");
   $("profileTriggerLabel").textContent="Account";
   $("profileAvatar").textContent="?";
   $("profileMenuTitle").textContent="Welcome to INTENT";
@@ -497,6 +503,7 @@ function saveSession(value) {
   try { localStorage.setItem(SESSION_KEY,value); }
   catch { $("loginStatus").textContent="Signed in, but this browser blocked session storage. You may need to sign in again."; }
   $("logoutBtn").classList.remove("hidden");
+  $("profileWrap").classList.add("is-authenticated");
   $("profileTriggerLabel").textContent="Account";
   $("profileAvatar").textContent=($("username").value.trim()||$("email").value.trim()||"I").slice(0,1).toUpperCase();
   $("profileMenuTitle").textContent="Your INTENT account";
@@ -555,6 +562,7 @@ async function restoreSession(){
     $("createBtn").disabled=false; $("commandBtn").disabled=false;
     $("loginStatus").textContent="Welcome back, "+(me.username||"").toString()+". You are still signed in.";
     $("logoutBtn").classList.remove("hidden");
+    $("profileWrap").classList.add("is-authenticated");
     $("profileAvatar").textContent=(me.username||"I").slice(0,1).toUpperCase();
     $("profileMenuTitle").textContent="Welcome back, "+(me.username||"there");
     $("profileMenuSubtitle").textContent="Signed in · Your projects are synced";
