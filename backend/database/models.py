@@ -27,6 +27,8 @@ class Workspace(Base):
 
     owner = relationship("User", back_populates="workspaces")
     workspace_data = Column(Text, nullable=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=True, index=True)
+    project = relationship("Project", back_populates="workspaces")
 
 
 class AppConnection(Base):
@@ -88,3 +90,16 @@ class WorkspaceFile(Base):
     file_type = Column(String(20), nullable=False)
     content_text = Column(Text, nullable=False)
     created_at = Column(String, nullable=False)
+
+
+class Project(Base):
+    """A user-owned container for multiple related INTENT workspaces/chats."""
+    __tablename__ = "projects"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    instructions = Column(Text, nullable=True)
+    created_at = Column(String, nullable=False)
+
+    workspaces = relationship("Workspace", back_populates="project")
