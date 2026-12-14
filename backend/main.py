@@ -408,7 +408,7 @@ def run_master_command(
     """Run a supported app action through INTENT's Master AI command centre."""
     try:
         google_access_token = None
-        if request.app_id in {"google-drive", "google-docs", "google-slides"}:
+        if request.app_id in {"google-drive", "google-docs", "google-slides", "google-sheets"}:
             _, google_access_token = get_google_connection(current_user, db)
         result = execute_app_command(
             app_id=request.app_id,
@@ -444,7 +444,7 @@ def ask_master_agent(
 
     try:
         google_access_token = None
-        if route["app_id"] in {"google-drive", "google-docs", "google-slides"}:
+        if route["app_id"] in {"google-drive", "google-docs", "google-slides", "google-sheets"}:
             _, google_access_token = get_google_connection(current_user, db)
         result = execute_app_command(
             app_id=route["app_id"],
