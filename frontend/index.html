@@ -25,10 +25,11 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
 <section class="hero"><h1>Turn an idea into a<br>working environment.</h1><p>INTENT understands your goal and arranges the tools and workflows you need.</p></section>
 <div class="layout">
 <aside class="card">
-<h2>Sign in</h2>
-<label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="you@example.com">
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your password">
-<button id="loginBtn">Sign in</button><div id="loginStatus" class="status" aria-live="polite"></div>
+<h2>INTENT account</h2>
+<label for="username">Username (for new accounts)</label><input id="username" type="text" autocomplete="username" placeholder="Choose a username">
+<label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+<label for="password">Password</label><input id="password" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px"><button id="loginBtn">Sign in</button><button id="registerBtn" type="button" style="background:linear-gradient(110deg,#247f77,#38b99e)">Create account</button></div><div id="loginStatus" class="status" aria-live="polite"></div>
 <div style="height:1px;background:var(--line);margin:20px 0"></div>
 <h2>Create a workspace</h2>
 <label for="goal">What do you want to accomplish?</label>
@@ -54,14 +55,27 @@ async function api(path, options={}) {
   if(!response.ok) throw new Error(data.detail || "Request failed ("+response.status+")");
   return data;
 }
-$("loginBtn").addEventListener("click",async()=>{
-  const btn=$("loginBtn"); btn.disabled=true; $("loginStatus").textContent="Signing in…";
+async function signIn(){
+  const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
   try{
     const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
     token=data.access_token; $("createBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace.";
     $("password").value="";
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true}
-  finally{btn.disabled=false}
+  finally{btn.disabled=false;$("registerBtn").disabled=false}
+}
+$("loginBtn").addEventListener("click",signIn);
+$("registerBtn").addEventListener("click",async()=>{
+  const btn=$("registerBtn"); btn.disabled=true; $("loginBtn").disabled=true; $("loginStatus").textContent="Creating your account…";
+  try{
+    const username=$("username").value.trim(), email=$("email").value.trim(), password=$("password").value;
+    if(username.length<3) throw new Error("Choose a username with at least 3 characters.");
+    if(password.length<8) throw new Error("Use a password with at least 8 characters.");
+    await api("/register",{method:"POST",body:JSON.stringify({username,email,password})});
+    $("loginStatus").textContent="Account created. Signing you in…";
+    await signIn();
+  }catch(e){$("loginStatus").textContent=e.message}
+  finally{btn.disabled=false;$("loginBtn").disabled=false}
 });
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
