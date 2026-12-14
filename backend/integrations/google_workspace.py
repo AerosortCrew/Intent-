@@ -212,3 +212,27 @@ def create_google_presentation(access_token: str, title: str) -> dict:
     presentation_id = result["presentationId"]
     return {"presentationId": presentation_id, "title": result.get("title", title),
             "url": f"https://docs.google.com/presentation/d/{presentation_id}/edit"}
+
+
+
+def create_google_spreadsheet(access_token: str, title: str, rows=None) -> dict:
+    """Create a spreadsheet and optionally populate its first sheet with rows."""
+    result = _google_post(
+        "https://sheets.googleapis.com/v4/spreadsheets",
+        access_token,
+        {"properties": {"title": title}},
+    )
+    spreadsheet_id = result["spreadsheetId"]
+    if rows:
+        if not isinstance(rows, list) or any(not isinstance(row, list) for row in rows):
+            raise ValueError("Spreadsheet rows must be a list of row lists.")
+        _google_post(
+            f"https://sheets.googleapis.com/v4/spreadsheets/{spreadsheet_id}/values/A1:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS",
+            access_token,
+            {"values": rows},
+        )
+    return {
+        "spreadsheetId": spreadsheet_id,
+        "title": (result.get("properties") or {}).get("title", title),
+        "url": f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/edit",
+    }
