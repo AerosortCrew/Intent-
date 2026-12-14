@@ -244,7 +244,7 @@ $("commandBtn").addEventListener("click",async()=>{
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
   const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
-  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("activeWorkspaceTitle").textContent=data.result.workspace_title||"INTENT Assistant";$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadWorkspaceFiles();await loadSavedWorkspaces();await loadProjects();$("addToProjectBtn").disabled=!$("projectSelect").value;$("chatInput").focus()}
+  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;if($("projectSelect").value){await api("/projects/"+$("projectSelect").value+"/workspaces/"+activeWorkspaceId,{method:"POST"});$("projectStatus").textContent="New chat added to the selected project.";}renderWorkspace(data.result);$("activeWorkspaceTitle").textContent=data.result.workspace_title||"INTENT Assistant";$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadWorkspaceFiles();await loadSavedWorkspaces();await loadProjects();$("addToProjectBtn").disabled=!$("projectSelect").value;$("chatInput").focus()}
   catch(e){$("output").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent="Generate my workspace"}
 });
@@ -263,7 +263,14 @@ async function loadProjects(){
       const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);
       const card=document.createElement("article");card.className="panel";card.style.marginTop="9px";
       const title=document.createElement("strong");title.textContent=project.name;card.appendChild(title);
-      const count=document.createElement("p");count.className="muted";count.textContent=project.workspaces.length+" chats/workspaces";card.appendChild(count);
+      const edit=document.createElement("button");edit.type="button";edit.className="saved-workspace-btn";edit.textContent="Edit project";
+      edit.addEventListener("click",async()=>{
+        const nextName=window.prompt("Project name",project.name);if(nextName===null)return;
+        const nextInstructions=window.prompt("Shared project instructions",project.instructions||"");if(nextInstructions===null)return;
+        try{await api("/projects/"+project.id,{method:"PATCH",body:JSON.stringify({name:nextName,instructions:nextInstructions})});$("projectStatus").textContent="Project updated.";await loadProjects()}
+        catch(error){$("projectStatus").textContent=error.message}
+      });card.appendChild(edit);
+      const count=document.createElement("p");count.className="muted";count.textContent=project.workspaces.length+" chats";card.appendChild(count);
       project.workspaces.forEach(item=>{
         const open=document.createElement("button");open.type="button";open.className="saved-workspace-btn";open.textContent="↳ "+(item.title||item.goal||"Chat");
         open.addEventListener("click",async()=>{const all=await api("/workspaces");const match=all.find(w=>w.id===item.id);if(match)openSavedWorkspace(match)});
