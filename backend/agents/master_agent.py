@@ -433,3 +433,64 @@ Return ONLY this JSON object:
             errors.append(f"{provider['name']}: {str(error)[:200]}")
 
     return {"error": "Master AI could not route this command. " + " | ".join(errors)}
+
+
+
+def generate_native_output(task: str, user_request: str, workspace_goal: str = "", conversation_context: str = ""):
+    """Generate a useful in-chat artefact with the configured Master AI model."""
+    task_guidance = {
+        "generate_code": "Produce working, readable code. State the language and assumptions. Include setup or run instructions when useful. Do not claim the code was deployed or committed.",
+        "create_design_brief": "Create a detailed creative brief with audience, purpose, layout, visual direction, colour suggestions, typography guidance, and ready-to-use text. Do not claim a Canva/Figma design was created.",
+        "analyze_data": "Analyse only the data actually supplied. Explain calculations and findings, identify missing data, and suggest useful charts. Never invent dataset values.",
+        "draft_document": "Write the requested document with a clear title, useful sections, and complete draft content.",
+        "create_learning_material": "Teach the requested topic clearly with an explanation, examples, and a short practice section appropriate to the learner.",
+        "draft_message": "Prepare the requested communication as a draft. Do not send it or claim it was sent.",
+        "create_presentation_content": "Create a slide-by-slide presentation outline with slide titles, concise bullet points, and speaker notes. Do not claim a presentation file was created."
+    }
+    if task not in task_guidance:
+        raise ValueError("That INTENT-native capability is not available.")
+    prompt = f"""
+WORKSPACE GOAL:
+{workspace_goal or "Not supplied"}
+
+RECENT CONVERSATION:
+{conversation_context or "No previous messages."}
+
+LATEST USER REQUEST:
+{user_request}
+
+TASK:
+{task_guidance[task]}
+
+Return only valid JSON with this structure:
+{{"title":"short artefact title","summary":"brief description of the output","content":"complete artefact content in Markdown or code","format":"code, design_brief, data_analysis, document, learning_material, message_draft, or presentation_outline"}}
+Do not claim to have used or changed an external application. If the request lacks necessary input (for example, a dataset for analysis), explain what is missing in the content.
+"""
+    errors = []
+    for provider in PROVIDERS:
+        try:
+            result = call_provider(
+                provider,
+                prompt,
+                system_instruction=(
+                    "You are INTENT's Master Agent. Create useful artefacts directly in INTENT. "
+                    "Be accurate, do not invent facts or claim external app actions. Return valid JSON only."
+                ),
+                model_override=(
+                    os.getenv("INTENT_MASTER_MODEL", "openai/gpt-oss-120b")
+                    if provider["name"] == "OpenRouter" else None
+                ),
+            )
+            if not isinstance(result.get("content"), str) or not result["content"].strip():
+                raise RuntimeError("The model returned no artefact content.")
+            return {
+                "access": "intent_native",
+                "title": str(result.get("title") or "INTENT output")[:180],
+                "summary": str(result.get("summary") or "")[:500],
+                "content": result["content"][:24000],
+                "format": str(result.get("format") or task),
+                "note": "Generated inside INTENT. No external application was modified."
+            }
+        except Exception as error:
+            errors.append(f"{provider['name']}: {str(error)[:160]}")
+    raise RuntimeError("INTENT could not generate this output. " + " | ".join(errors))
