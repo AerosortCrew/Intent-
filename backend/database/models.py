@@ -103,3 +103,18 @@ class Project(Base):
     created_at = Column(String, nullable=False)
 
     workspaces = relationship("Workspace", back_populates="project")
+
+
+
+class ProjectMemory(Base):
+    """A user-owned memory item shared across every workspace in a project."""
+    __tablename__ = "project_memories"
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    source_workspace_id = Column(Integer, ForeignKey("workspaces.id"), nullable=True, index=True)
+    memory_type = Column(String(20), nullable=False, default="note")
+    content = Column(Text, nullable=False)
+    created_at = Column(String, nullable=False)
+    updated_at = Column(String, nullable=False)
