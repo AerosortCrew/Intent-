@@ -60,7 +60,7 @@ APP_CATALOG = [
     {"id": "open-library", "name": "Open Library", "category": "Learning", "url": "https://openlibrary.org/", "connection": "Public books search API connected to Master Agent (read-only)", "status": "Master Agent can search book catalogue; no user account connection"},
     {"id": "coursera", "name": "Coursera", "category": "Learning", "url": "https://www.coursera.org/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id":"internet-archive","name":"Internet Archive","category":"Learning","url":"https://archive.org/","connection":"Public catalogue API connected to Master Agent (read-only)","status":"Master Agent can search archive metadata; access varies"},
-    {"id": "youtube", "name": "YouTube", "category": "Learning", "url": "https://www.youtube.com/", "connection": "YouTube Data API", "status": "Link available; API integration planned"},
+    {"id": "youtube", "name": "YouTube", "category": "Learning", "url": "https://www.youtube.com/", "connection": "Official YouTube Data API using a user-supplied API key", "status": "Master Agent can search public videos after YOUTUBE_API_KEY is configured"},
     {"id":"world-bank","name":"World Bank Data","category":"Data Analysis","url":"https://data.worldbank.org/","connection":"Public indicator catalogue API connected to Master Agent (read-only)","status":"Master Agent can find indicators; data values and charting are not implemented"},
 ]
 
