@@ -28,6 +28,8 @@ APP_CATALOG = [
     {"id": "google-docs", "name": "Google Docs", "category": "Documentation", "url": "https://docs.google.com/", "connection": "Google Docs API", "status": "Link available; API integration planned"},
 
     # Programming
+    {"id":"stack-exchange","name":"Stack Exchange","category":"Programming","url":"https://stackexchange.com/","connection":"Public Stack Exchange API connected to Master Agent (read-only)","status":"Master Agent can search public Stack Overflow questions"},
+    {"id":"hacker-news","name":"Hacker News","category":"Programming","url":"https://news.ycombinator.com/","connection":"Public Algolia search API connected to Master Agent (read-only)","status":"Master Agent can search public technology stories"},
     {"id": "github", "name": "GitHub", "category": "Programming", "url": "https://github.com/", "connection": "Public repository search API connected to Master Agent (read-only)", "status": "Master Agent can search public repositories; private account actions are not connected"},
     {"id": "replit", "name": "Replit", "category": "Programming", "url": "https://replit.com/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id": "stackblitz", "name": "StackBlitz", "category": "Programming", "url": "https://stackblitz.com/", "connection": "Web link / supported integrations", "status": "Link available"},
@@ -36,6 +38,7 @@ APP_CATALOG = [
     # Creative
     {"id": "canva", "name": "Canva", "category": "Creative", "url": "https://www.canva.com/", "connection": "Web link / supported Canva integrations", "status": "Link available"},
     {"id": "adobe-express", "name": "Adobe Express", "category": "Creative", "url": "https://www.adobe.com/express/", "connection": "Web link / supported integrations", "status": "Link available"},
+    {"id":"wikimedia-commons","name":"Wikimedia Commons","category":"Creative","url":"https://commons.wikimedia.org/","connection":"Public media search API connected to Master Agent (read-only)","status":"Master Agent can find media; check licences and attribution"},
     {"id": "figma", "name": "Figma", "category": "Creative", "url": "https://www.figma.com/", "connection": "Figma API", "status": "Link available; API integration planned"},
 
     # Storage
@@ -53,7 +56,9 @@ APP_CATALOG = [
     {"id": "ncert-epathshala", "name": "NCERT / ePathshala", "category": "Learning", "url": "https://epathshala.nic.in/", "connection": "Educational resource links", "status": "Link available"},
     {"id": "open-library", "name": "Open Library", "category": "Learning", "url": "https://openlibrary.org/", "connection": "Public books search API connected to Master Agent (read-only)", "status": "Master Agent can search book catalogue; no user account connection"},
     {"id": "coursera", "name": "Coursera", "category": "Learning", "url": "https://www.coursera.org/", "connection": "Web link / supported integrations", "status": "Link available"},
+    {"id":"internet-archive","name":"Internet Archive","category":"Learning","url":"https://archive.org/","connection":"Public catalogue API connected to Master Agent (read-only)","status":"Master Agent can search archive metadata; access varies"},
     {"id": "youtube", "name": "YouTube", "category": "Learning", "url": "https://www.youtube.com/", "connection": "YouTube Data API", "status": "Link available; API integration planned"},
+    {"id":"world-bank","name":"World Bank Data","category":"Data Analysis","url":"https://data.worldbank.org/","connection":"Public indicator catalogue API connected to Master Agent (read-only)","status":"Master Agent can find indicators; data values and charting are not implemented"},
 ]
 
 APP_CATEGORIES = [
@@ -66,4 +71,5 @@ APP_CATEGORIES = [
     "Storage",
     "Communication",
     "Learning",
+    "Data Analysis",
 ]
