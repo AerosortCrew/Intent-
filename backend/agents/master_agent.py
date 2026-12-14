@@ -486,7 +486,15 @@ Return ONLY this JSON object:
 
 def _direct_intent_action(message: str):
     """Choose common INTENT-native tasks without spending an extra AI call."""
+    import re
+
     text = message.lower()
+    writing_request = (
+        re.search(r"\\b(?:write|draft|create|generate|prepare|compose)\\b", text)
+        and re.search(r"\\b(?:document|report|essay|article|paper|notes)\\b", text)
+    )
+    if writing_request:
+        return "draft_document"
 
     if any(word in text for word in ("write code", "generate code", "debug", "fix this code", "program", "python", "javascript")):
         return "generate_code"
@@ -556,8 +564,25 @@ def _extract_research_query(message: str, workspace_goal: str = "", conversation
 
 def _direct_external_search(message: str, workspace_goal: str = "", conversation_context: str = ""):
     """Recognise public-search requests and extract the topic, not the instruction."""
+    import re
+
     text = message.lower()
-    search_intent = any(word in text for word in ("search", "find sources", "look up", "research"))
+
+    # A request to write a document may mention research or sources as content
+    # requirements. Route it to INTENT's document writer, not to a search API.
+    writing_request = (
+        re.search(r"\\b(?:write|draft|create|generate|prepare|compose)\\b", text)
+        and re.search(r"\\b(?:document|report|essay|article|paper|notes)\\b", text)
+    )
+    if writing_request:
+        return None
+
+    # Search must be the user's actual task, not merely a word inside a longer
+    # writing instruction (for example, "write a report with research references").
+    search_intent = bool(re.match(
+        r"^\\s*(?:please\\s+)?(?:research|search|look\\s+up|find\\s+(?:sources|papers|information)\\b)",
+        text,
+    )) or any(phrase in text for phrase in ("find sources about", "search for papers on", "look up papers on"))
     if not search_intent:
         return None
 
