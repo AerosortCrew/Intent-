@@ -238,9 +238,9 @@ def get_google_connection(current_user: models.User, db: Session):
 
 @app.get("/integrations/google/connect")
 def connect_google(current_user: models.User = Depends(get_current_user)):
-    """Start Google's OAuth consent flow for the signed-in INTENT user."""
+    """Return Google's OAuth URL to the authenticated frontend."""
     try:
-        return RedirectResponse(authorization_url(current_user.id))
+        return {"authorization_url": authorization_url(current_user.id)}
     except Exception as error:
         raise HTTPException(status_code=503, detail=str(error))
 
