@@ -47,6 +47,14 @@ button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(
   <div class="topline"><h2 style="margin:0">INTENT Master Agent</h2><span class="pill">Workspace conversation</span></div>
   <p class="note">Chat naturally. Master Agent uses the workspace goal and recent messages to choose from tools that are actually implemented.</p>
   <div id="chatLog" class="chat-log" aria-live="polite"><div class="empty">Your workspace conversation will appear here.</div></div>
+  <div class="panel" style="margin:12px 0">
+    <label for="workspaceFile">Add a file to this workspace (.txt, .md, .csv, .json; max 1 MB)</label>
+    <div class="row" style="display:flex;gap:10px;flex-wrap:wrap">
+      <input id="workspaceFile" type="file" accept=".txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json">
+      <button id="uploadWorkspaceFileBtn" type="button" disabled>Upload file</button>
+    </div>
+    <div id="workspaceFiles" class="muted">Uploaded files become context for this workspace's chat.</div>
+  </div>
   <div class="chat-composer">
     <textarea id="chatInput" placeholder="Tell INTENT what to research, create, analyse or build…"></textarea>
     <button id="chatSendBtn" type="button" disabled>Send</button>
@@ -175,7 +183,7 @@ $("commandBtn").addEventListener("click",async()=>{
 $("createBtn").addEventListener("click",async()=>{
   const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
   const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
-  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadSavedWorkspaces();$("chatInput").focus()}
+  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});activeWorkspaceId=data.workspace_id;renderWorkspace(data.result);$("workspaceChat").classList.remove("hidden");$("chatSendBtn").disabled=false;await loadWorkspaceChat();await loadWorkspaceFiles();await loadSavedWorkspaces();$("chatInput").focus()}
   catch(e){$("output").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent="Generate my workspace"}
 });
@@ -205,6 +213,7 @@ async function openSavedWorkspace(workspace){
   $("chatSendBtn").disabled=false;
   $("chatStatus").textContent="Loaded saved workspace.";
   await loadWorkspaceChat();
+  await loadWorkspaceFiles();
   $("chatInput").focus();
 }
 
@@ -219,7 +228,18 @@ function renderChatMessage(message){
     result.className="chat-result";
     const payload=message.result;
     const items=payload.results||payload.files||[];
-    if(items.length){
+    if(Array.isArray(payload.steps)){
+      payload.steps.forEach(step=>{
+        const heading=document.createElement("strong");
+        heading.textContent="Step "+step.step+": "+step.app_id+" / "+step.action;
+        result.appendChild(heading);
+        const detail=document.createElement("pre");
+        detail.textContent=JSON.stringify(step.result,null,2);
+        detail.style.whiteSpace="pre-wrap";
+        detail.style.overflowWrap="anywhere";
+        result.appendChild(detail);
+      });
+    }else if(items.length){
       const list=document.createElement("div");
       items.forEach(item=>{
         const entry=document.createElement("div");
@@ -258,6 +278,33 @@ async function loadWorkspaceChat(){
   data.messages.forEach(renderChatMessage);
   $("chatLog").scrollTop=$("chatLog").scrollHeight;
 }
+
+async function loadWorkspaceFiles(){
+  if(!activeWorkspaceId||!token)return;
+  const host=$("workspaceFiles");
+  try{
+    const data=await api("/workspaces/"+activeWorkspaceId+"/files");
+    host.textContent=data.files.length ? "Available as chat context: "+data.files.map(f=>f.filename).join(", ") : "No files uploaded yet.";
+  }catch(error){host.textContent="Could not load files: "+error.message}
+}
+$("workspaceFile").addEventListener("change",()=>{$("uploadWorkspaceFileBtn").disabled=!$("workspaceFile").files.length||!activeWorkspaceId});
+$("uploadWorkspaceFileBtn").addEventListener("click",async()=>{
+  const file=$("workspaceFile").files[0];
+  if(!file||!activeWorkspaceId)return;
+  const button=$("uploadWorkspaceFileBtn");button.disabled=true;button.textContent="Uploading…";
+  try{
+    const body=new FormData();body.append("upload",file);
+    const headers={};if(token)headers.Authorization="Bearer "+token;
+    const response=await fetch("/workspaces/"+activeWorkspaceId+"/files",{method:"POST",headers,body});
+    const data=await response.json().catch(()=>({detail:"Server returned an unreadable response"}));
+    if(!response.ok)throw new Error(data.detail||"Upload failed");
+    $("chatStatus").textContent=file.name+" added to workspace context.";
+    $("workspaceFile").value="";
+    await loadWorkspaceFiles();
+  }catch(error){$("chatStatus").textContent=error.message}
+  finally{button.textContent="Upload file";button.disabled=!activeWorkspaceId||!$("workspaceFile").files.length}
+});
+
 async function sendWorkspaceChat(){
   const message=$("chatInput").value.trim();
   if(!activeWorkspaceId||message.length<2)return;
