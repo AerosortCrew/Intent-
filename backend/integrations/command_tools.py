@@ -85,6 +85,13 @@ AVAILABLE_COMMAND_TOOLS = [
         "access": "user_oauth",
         "description": "Create a Google spreadsheet. Supply a title, optionally followed by newline, ---, then JSON rows such as [[\"Name\",\"Score\"],[\"A\",10]]. Requires Google connection.",
     },
+    {
+        "app_id": "youtube",
+        "app_name": "YouTube",
+        "actions": ["search_videos"],
+        "access": "api_key",
+        "description": "Search public YouTube videos by topic. Requires the free-quota YouTube Data API key in YOUTUBE_API_KEY.",
+    },
 ]
 
 # Apps without an implemented API action remain available as honest launch handoffs.
@@ -135,6 +142,38 @@ def _github_repo_path(query: str) -> str:
     if any(char in owner + name for char in " ?#"):
         raise ValueError("Repository must be supplied as owner/repository.")
     return f"/repos/{urllib.parse.quote(owner, safe='')}/{urllib.parse.quote(name, safe='')}"
+
+
+def _search_youtube_videos(query: str, limit: int = 5):
+    """Search public YouTube videos through the official Data API."""
+    api_key = __import__("os").getenv("YOUTUBE_API_KEY")
+    if not api_key:
+        raise ValueError("Add YOUTUBE_API_KEY to Codespaces secrets to enable YouTube search.")
+    params = urllib.parse.urlencode({
+        "part": "snippet",
+        "q": query,
+        "type": "video",
+        "maxResults": min(max(limit, 1), 10),
+        "key": api_key,
+    })
+    payload = _get_json(
+        "https://www.googleapis.com/youtube/v3/search?" + params,
+        "YouTube",
+    )
+    return {
+        "query": query,
+        "results": [
+            {
+                "title": (item.get("snippet") or {}).get("title"),
+                "channel": (item.get("snippet") or {}).get("channelTitle"),
+                "published_at": (item.get("snippet") or {}).get("publishedAt"),
+                "description": (item.get("snippet") or {}).get("description"),
+                "url": "https://www.youtube.com/watch?v=" + item["id"]["videoId"],
+            }
+            for item in payload.get("items", [])
+            if (item.get("id") or {}).get("videoId")
+        ],
+    }
 
 def _search_openalex(query: str, limit: int = 5):
     """Search OpenAlex scholarly works using its public REST API."""
@@ -405,6 +444,14 @@ def execute_app_command(app_id: str, action: str, query: str, google_access_toke
             "action": action,
             "access": "public_read_only",
             "results": _search_github(clean_query),
+        }
+
+    if app_id == "youtube" and action == "search_videos":
+        return {
+            "app_id": app_id,
+            "action": action,
+            "access": "api_key",
+            **_search_youtube_videos(clean_query),
         }
 
     if app_id == "github" and action == "get_repository":
