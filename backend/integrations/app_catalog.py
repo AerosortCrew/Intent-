@@ -9,6 +9,7 @@ APP_CATALOG = [
     {"id": "google-search", "name": "Google Search", "category": "Research", "url": "https://www.google.com/search", "connection": "Web link", "status": "Link available"},
     {"id": "wikipedia", "name": "Wikipedia", "category": "Research", "url": "https://www.wikipedia.org/", "connection": "Public search API connected to Master Agent (read-only)", "status": "Master Agent can search public articles; no user account connection"},
     {"id": "google-scholar", "name": "Google Scholar", "category": "Research", "url": "https://scholar.google.com/", "connection": "Web link", "status": "Link available"},
+    {"id": "openalex", "name": "OpenAlex", "category": "Research", "url": "https://openalex.org/", "connection": "Free public scholarly works API connected to Master Agent (read-only)", "status": "Master Agent can search academic works; no user account connection"},
 
     # Ideas and AI
     {"id": "chatgpt", "name": "ChatGPT", "category": "Ideas & AI", "url": "https://chatgpt.com/", "connection": "Web link / API where separately configured", "status": "Link available"},
