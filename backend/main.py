@@ -455,7 +455,11 @@ def send_workspace_chat(
         models.WorkspaceChatMessage.user_id == current_user.id
     ).order_by(models.WorkspaceChatMessage.id.desc()).limit(12).all()
     previous.reverse()
-    context_lines = [f"{item.role}: {item.content}" for item in previous[:-1]]
+    context_lines = []
+    for item in previous[:-1]:
+        context_lines.append(f"{item.role}: {item.content}")
+        if item.result_json:
+            context_lines.append("previous_app_output: " + item.result_json[:3500])
     conversation_context = "\n".join(context_lines)
 
     route = understand_command(
