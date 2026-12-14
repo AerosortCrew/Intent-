@@ -46,6 +46,13 @@ AVAILABLE_COMMAND_TOOLS = [
         "access": "public_read_only",
         "description": "Search scholarly publication metadata by topic, title, author, or DOI.",
     },
+    {
+        "app_id": "open-library",
+        "app_name": "Open Library",
+        "actions": ["search_books"],
+        "access": "public_read_only",
+        "description": "Search a public book catalogue by title, author, or subject for learning and reading recommendations.",
+    },
 ]
 
 
@@ -196,6 +203,44 @@ def _search_crossref(query: str, limit: int = 5):
     }
 
 
+
+def _search_open_library(query: str, limit: int = 5):
+    """Search Open Library's public books API; no API key required."""
+    params = urllib.parse.urlencode({
+        "q": query,
+        "limit": min(max(limit, 1), 10),
+        "fields": "key,title,author_name,first_publish_year,edition_count,subject",
+    })
+    url = f"https://openlibrary.org/search.json?{params}"
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "INTENT-Workspace/1.0 (educational search)", "Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Open Library returned HTTP {error.code}.") from error
+    except urllib.error.URLError as error:
+        raise RuntimeError(f"Could not reach Open Library: {error.reason}") from error
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise RuntimeError("Open Library returned an invalid response.") from error
+
+    results = []
+    for item in payload.get("docs", [])[:limit]:
+        key = item.get("key")
+        results.append({
+            "title": item.get("title"),
+            "authors": (item.get("author_name") or [])[:4],
+            "first_publish_year": item.get("first_publish_year"),
+            "edition_count": item.get("edition_count"),
+            "subjects": (item.get("subject") or [])[:5],
+            "url": f"https://openlibrary.org{key}" if key else None,
+        })
+    return {"query": query, "total_found": payload.get("numFound", len(results)), "results": results}
+
+
 def execute_app_command(app_id: str, action: str, query: str):
     """Execute one supported app action; never implies private account access."""
     clean_query = query.strip()
@@ -240,6 +285,14 @@ def execute_app_command(app_id: str, action: str, query: str):
             "action": action,
             "access": "public_read_only",
             **_search_crossref(clean_query),
+        }
+
+    if app_id == "open-library" and action == "search_books":
+        return {
+            "app_id": app_id,
+            "action": action,
+            "access": "public_read_only",
+            **_search_open_library(clean_query),
         }
 
     raise ValueError("That app action is not available yet. Check GET /master/tools.")
