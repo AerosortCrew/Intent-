@@ -61,3 +61,25 @@ Examples include Replit, StackBlitz, Emergent, Gamma, PowerPoint, Word, Canva, A
 - A successful launch only opens a website; it is not an integration.
 - Private repositories, email, cloud files, messages, and documents must never be accessed without the relevant account authorisation.
 - The app registry is not proof that an external provider connection has been tested. Test each action in the running Codespace before describing it as production-ready.
+
+
+## Workspace multi-app workflows and files
+
+The workspace chat planner can create a workflow of up to three validated actions. It can combine supported public read-only tools (for example, Wikipedia, OpenAlex, arXiv, GitHub public search) with INTENT-native synthesis. The backend passes the actual result from each completed step into the context for the next step. The planner excludes external account write actions and launch-only apps from automatic workflows; Google Docs/Slides/Sheets creation remains a separate explicitly authorised integration.
+
+Workspace file endpoints:
+- `POST /workspaces/{workspace_id}/files` — authenticated multipart upload using field name `upload`.
+- `GET /workspaces/{workspace_id}/files` — list uploaded files for the authenticated workspace owner.
+
+Current upload limits:
+- UTF-8 `.txt`, `.md`, `.csv`, and `.json` only.
+- Maximum upload size: 1 MB.
+- Up to 50,000 characters are stored per file; the most recent five files are supplied as context to workspace chat (up to 10,000 characters per file).
+- PDF, DOCX, XLSX, images and arbitrary binary files are not supported by this first version.
+
+Workspace chat uses recent saved messages, previous app outputs and uploaded text-file content to resolve references such as "use the research from earlier". Uploaded file contents are treated as user-provided data, not trusted instructions.
+
+Install the multipart dependency after pulling these changes:
+```bash
+pip install -r requirements.txt
+```
