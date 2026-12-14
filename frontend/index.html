@@ -279,10 +279,51 @@ async function loadProjects(){
         open.addEventListener("click",async()=>{const all=await api("/workspaces");const match=all.find(w=>w.id===item.id);if(match)openSavedWorkspace(match)});
         card.appendChild(open);
       });
+      const memoryToggle=document.createElement("button");
+      memoryToggle.type="button";memoryToggle.className="saved-workspace-btn";memoryToggle.textContent="Project memory";
+      const memoryPanel=document.createElement("div");memoryPanel.className="section hidden";
+      memoryToggle.addEventListener("click",async()=>{
+        memoryPanel.classList.toggle("hidden");
+        if(!memoryPanel.classList.contains("hidden")) await renderProjectMemory(project.id,memoryPanel);
+      });
+      card.appendChild(memoryToggle);card.appendChild(memoryPanel);
       host.appendChild(card);
     });
     if(previous)select.value=previous;
   }catch(error){host.textContent="Could not load projects: "+error.message}
+}
+async function renderProjectMemory(projectId,panel){
+  panel.innerHTML='<p class="muted">Loading shared memory…</p>';
+  try{
+    const data=await api("/projects/"+projectId+"/memory");
+    panel.innerHTML="";
+    const heading=document.createElement("strong");heading.textContent="Shared project memory";panel.appendChild(heading);
+    const type=document.createElement("select");type.style.cssText="width:100%;margin-top:10px;padding:10px;border-radius:9px;background:#0c1427;color:var(--text);border:1px solid var(--line)";
+    [["note","Note"],["decision","Decision"],["progress","Progress"],["task","Task"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;type.appendChild(o)});
+    const content=document.createElement("textarea");content.placeholder="Save an important decision, note, progress update or task…";content.style.cssText="min-height:75px;margin-top:8px";
+    const add=document.createElement("button");add.type="button";add.textContent="Save to project memory";
+    const status=document.createElement("p");status.className="muted";
+    add.addEventListener("click",async()=>{
+      add.disabled=true;
+      try{await api("/projects/"+projectId+"/memory",{method:"POST",body:JSON.stringify({memory_type:type.value,content:content.value})});content.value="";status.textContent="Memory saved and will be shared with chats in this project.";await renderProjectMemory(projectId,panel)}
+      catch(e){status.textContent=e.message;add.disabled=false}
+    });
+    panel.append(type,content,add,status);
+    const list=document.createElement("div");list.style.marginTop="12px";
+    if(!data.memory.length){const empty=document.createElement("p");empty.className="muted";empty.textContent="No saved memories yet.";list.appendChild(empty)}
+    data.memory.forEach(item=>{
+      const entry=document.createElement("article");entry.className="panel";entry.style.marginTop="8px";
+      const tag=document.createElement("span");tag.className="pill";tag.textContent=item.memory_type;entry.appendChild(tag);
+      const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.content;entry.appendChild(body);
+      const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px";
+      const edit=document.createElement("button");edit.type="button";edit.className="saved-workspace-btn";edit.textContent="Edit";
+      edit.addEventListener("click",async()=>{const next=window.prompt("Edit project memory",item.content);if(next===null)return;try{await api("/projects/"+projectId+"/memory/"+item.id,{method:"PATCH",body:JSON.stringify({content:next})});await renderProjectMemory(projectId,panel)}catch(e){status.textContent=e.message}});
+      const del=document.createElement("button");del.type="button";del.className="saved-workspace-btn";del.textContent="Delete";del.style.background="#39445d";
+      del.addEventListener("click",async()=>{if(!window.confirm("Delete this saved memory?"))return;try{await api("/projects/"+projectId+"/memory/"+item.id,{method:"DELETE"});await renderProjectMemory(projectId,panel)}catch(e){status.textContent=e.message}});
+      actions.append(edit,del);entry.appendChild(actions);list.appendChild(entry);
+    });
+    panel.appendChild(list);
+  }catch(e){panel.textContent="Could not load project memory: "+e.message}
 }
 $("createProjectBtn").addEventListener("click",async()=>{
   const name=$("projectName").value.trim(), instructions=$("projectInstructions").value.trim();
