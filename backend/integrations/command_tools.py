@@ -6,7 +6,7 @@ import urllib.request
 
 from integrations.master_tools import _search_wikipedia, _search_github
 from integrations.app_catalog import APP_CATALOG
-from integrations.google_workspace import list_drive_files, create_google_doc, create_google_presentation
+from integrations.google_workspace import list_drive_files, create_google_doc, create_google_presentation, create_google_spreadsheet
 
 
 AVAILABLE_COMMAND_TOOLS = [
@@ -77,6 +77,13 @@ AVAILABLE_COMMAND_TOOLS = [
         "actions": ["create_presentation"],
         "access": "user_oauth",
         "description": "Create a blank Google Slides presentation. Supply the presentation title. Requires Google connection.",
+    },
+    {
+        "app_id": "google-sheets",
+        "app_name": "Google Sheets",
+        "actions": ["create_spreadsheet"],
+        "access": "user_oauth",
+        "description": "Create a Google spreadsheet. Supply a title, optionally followed by newline, ---, then JSON rows such as [[\"Name\",\"Score\"],[\"A\",10]]. Requires Google connection.",
     },
 ]
 
@@ -434,5 +441,19 @@ def execute_app_command(app_id: str, action: str, query: str, google_access_toke
             raise ValueError("Connect Google Workspace in INTENT before using Google Slides.")
         return {"app_id": app_id, "action": action, "access": "user_oauth",
                 **create_google_presentation(google_access_token, clean_query[:200])}
+
+    if app_id == "google-sheets" and action == "create_spreadsheet":
+        if not google_access_token:
+            raise ValueError("Connect Google Workspace in INTENT before using Google Sheets.")
+        parts = clean_query.split("\\n---\\n", 1)
+        title = parts[0].strip()[:200] or "Created with INTENT"
+        rows = None
+        if len(parts) > 1 and parts[1].strip():
+            try:
+                rows = json.loads(parts[1].strip())
+            except json.JSONDecodeError as error:
+                raise ValueError("Spreadsheet data after --- must be valid JSON row arrays.") from error
+        return {"app_id": app_id, "action": action, "access": "user_oauth",
+                **create_google_spreadsheet(google_access_token, title, rows)}
 
     raise ValueError("That app action is not available yet. Check GET /master/tools.")
