@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INTENT — Adaptive Workspace</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c31;--line:#293653;--muted:#a8b4cc;--text:#f4f7ff;--accent:#8b7cff;--accent2:#54d6c7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#1d2850 0,transparent 35%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,Segoe UI,sans-serif}
+header{padding:22px max(22px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:23px;font-weight:800;letter-spacing:2px}.brand span{color:var(--accent2)}.tag{color:var(--muted);font-size:13px}
+main{max-width:1120px;margin:34px auto;padding:0 20px}.hero{margin-bottom:26px}.hero h1{font-size:clamp(28px,5vw,44px);line-height:1.08;margin:0 0 10px}.hero p{color:var(--muted);margin:0}
+.layout{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}.card{background:rgba(20,28,49,.94);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 16px 50px #0002}.card h2{font-size:17px;margin:0 0 15px}
+label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,textarea{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--line);background:#0c1427;color:var(--text);font:inherit}textarea{min-height:112px;resize:vertical}
+button{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(110deg,var(--accent),#5b9cff);color:white;font-weight:700;cursor:pointer;width:100%;margin-top:14px}button:disabled{opacity:.6;cursor:wait}
+.note,.muted{color:var(--muted);font-size:13px}.status{margin-top:12px;color:var(--accent2);font-size:13px;overflow-wrap:anywhere}.workspace{min-height:340px}.empty{border:1px dashed #435171;border-radius:14px;padding:34px;text-align:center;color:var(--muted)}
+.topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pill{font-size:12px;color:var(--accent2);border:1px solid #28645f;padding:4px 9px;border-radius:99px}
+.summary{color:var(--muted);margin:8px 0 20px}.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.panel{background:#0d162a;border:1px solid var(--line);border-radius:13px;padding:15px}.panel h3{font-size:15px;margin:0 0 6px}.panel p{font-size:13px;color:var(--muted);margin:0 0 12px}.app{display:inline-block;margin:4px 5px 0 0;padding:5px 8px;border-radius:7px;background:#202b49;color:#e9edff;text-decoration:none;font-size:12px}.section{margin-top:20px}.section h3{font-size:16px}.workflow{padding:12px 0;border-bottom:1px solid var(--line)}.workflow:last-child{border:0}.workflow ol{padding-left:22px;color:var(--muted)}.steps{color:var(--muted);padding-left:20px}.hidden{display:none}
+@media(max-width:780px){.layout{grid-template-columns:1fr}header{padding:18px 20px}main{margin:24px auto}}
+</style>
+</head>
+<body>
+<header><div class="brand">INT<span>ENT</span></div><div class="tag">Your goal. Your workspace.</div></header>
+<main>
+<section class="hero"><h1>Turn an idea into a<br>working environment.</h1><p>INTENT understands your goal and arranges the tools and workflows you need.</p></section>
+<div class="layout">
+<aside class="card">
+<h2>Sign in</h2>
+<label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="you@example.com">
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your password">
+<button id="loginBtn">Sign in</button><div id="loginStatus" class="status" aria-live="polite"></div>
+<div style="height:1px;background:var(--line);margin:20px 0"></div>
+<h2>Create a workspace</h2>
+<label for="goal">What do you want to accomplish?</label>
+<textarea id="goal" placeholder="Example: Plan and build a science fair project about artificial intelligence."></textarea>
+<button id="createBtn" disabled>Generate my workspace</button>
+<p class="note">Sign in first. Your workspace is saved to your INTENT account.</p>
+</aside>
+<section class="card workspace">
+<div class="topline"><h2 style="margin:0">Your adaptive workspace</h2><span class="pill">AI generated</span></div>
+<div id="output" style="margin-top:18px"><div class="empty">Your workspace will appear here after you sign in and enter a goal.</div></div>
+</section>
+</div>
+<section class="card section"><div class="topline"><h2 style="margin:0">Application directory</h2><span id="appCount" class="muted">Loading apps…</span></div><div id="apps" class="panels" style="margin-top:15px"></div></section>
+</main>
+<script>
+let token = "";
+const $ = id => document.getElementById(id);
+async function api(path, options={}) {
+  const headers = {"Content-Type":"application/json", ...(options.headers||{})};
+  if (token) headers.Authorization = "Bearer " + token;
+  const response = await fetch(path,{...options,headers});
+  const data = await response.json().catch(()=>({detail:"Server returned an unreadable response"}));
+  if(!response.ok) throw new Error(data.detail || "Request failed ("+response.status+")");
+  return data;
+}
+$("loginBtn").addEventListener("click",async()=>{
+  const btn=$("loginBtn"); btn.disabled=true; $("loginStatus").textContent="Signing in…";
+  try{
+    const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
+    token=data.access_token; $("createBtn").disabled=false; $("loginStatus").textContent="Signed in. You can generate a workspace.";
+    $("password").value="";
+  }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true}
+  finally{btn.disabled=false}
+});
+$("createBtn").addEventListener("click",async()=>{
+  const goal=$("goal").value.trim(); if(goal.length<5){$("loginStatus").textContent="Enter a goal with at least 5 characters.";return}
+  const btn=$("createBtn");btn.disabled=true;btn.textContent="Building workspace…";$("output").innerHTML='<div class="empty">INTENT is planning your workspace. This may take a little while.</div>';
+  try{const data=await api("/create-workspace",{method:"POST",body:JSON.stringify({goal})});renderWorkspace(data.result)}
+  catch(e){$("output").innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
+  finally{btn.disabled=false;btn.textContent="Generate my workspace"}
+});
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderWorkspace(w){
+  const panels=(w.workspace_layout?.panels||[]).map(p=>'<article class="panel"><h3>'+escapeHtml(p.title)+'</h3><p>'+escapeHtml(p.purpose)+'</p>'+((p.recommended_apps||[]).map(a=>'<a class="app" href="'+safeUrl(a.name)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join(''))+'</article>').join('');
+  const workflows=(w.workflows||[]).map(flow=>'<div class="workflow"><strong>'+escapeHtml(flow.name)+'</strong><p class="muted">'+escapeHtml(flow.goal)+'</p><ol>'+flow.steps.map(s=>'<li><strong>'+escapeHtml(s.application)+'</strong>: '+escapeHtml(s.action)+'<br><span class="muted">Output: '+escapeHtml(s.output)+'</span></li>').join('')+'</ol></div>').join('');
+  const first=(w.first_steps||[]).map(s=>'<li>'+escapeHtml(s)+'</li>').join('');
+  $("output").innerHTML='<div class="topline"><h2 style="margin:0">'+escapeHtml(w.workspace_title)+'</h2><span class="pill">'+escapeHtml(w.project_type)+'</span></div><p class="summary">'+escapeHtml(w.summary)+'</p><div class="panels">'+panels+'</div><div class="section"><h3>Workflows</h3>'+workflows+'</div><div class="section"><h3>First steps</h3><ol class="steps">'+first+'</ol></div>';
+}
+function safeUrl(name){
+ const known={"Google Search":"https://www.google.com/search","Wikipedia":"https://www.wikipedia.org/","Google Scholar":"https://scholar.google.com/","ChatGPT":"https://chatgpt.com/","Claude":"https://claude.ai/","Google Gemini":"https://gemini.google.com/","Microsoft PowerPoint":"https://www.microsoft365.com/launch/powerpoint","Google Slides":"https://slides.google.com/","Gamma":"https://gamma.app/","Microsoft Word":"https://www.microsoft365.com/launch/word","Google Docs":"https://docs.google.com/","GitHub":"https://github.com/","Replit":"https://replit.com/","StackBlitz":"https://stackblitz.com/","Emergent":"https://emergent.sh/","Canva":"https://www.canva.com/","Adobe Express":"https://www.adobe.com/express/","Figma":"https://www.figma.com/","Google Drive":"https://drive.google.com/","Dropbox":"https://www.dropbox.com/","Microsoft OneDrive":"https://onedrive.live.com/","Gmail":"https://mail.google.com/","Slack":"https://slack.com/","Microsoft Teams":"https://www.microsoft.com/microsoft-teams/","Tuta Mail":"https://tuta.com/","NCERT / ePathshala":"https://epathshala.nic.in/","Coursera":"https://www.coursera.org/","YouTube":"https://www.youtube.com/"};
+ return known[name]||"#";
+}
+(async()=>{try{const data=await api("/apps");$("appCount").textContent=data.total+" applications · "+data.categories.length+" categories";$("apps").innerHTML=data.categories.map(cat=>{const items=data.applications.filter(a=>a.category===cat);return '<article class="panel"><h3>'+escapeHtml(cat)+'</h3>'+items.map(a=>'<a class="app" href="'+escapeHtml(a.url)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join('')+'</article>'}).join('')}catch(e){$("appCount").textContent="Could not load applications"}})();
+</script>
+</body>
+</html>
