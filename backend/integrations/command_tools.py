@@ -20,7 +20,7 @@ AVAILABLE_COMMAND_TOOLS = [
     {
         "app_id": "github",
         "app_name": "GitHub",
-        "actions": ["search_repositories"],
+        "actions": ["search_repositories", "get_repository", "read_readme"],
         "access": "public_read_only",
         "description": "Search public GitHub repositories.",
     },
@@ -104,6 +104,37 @@ for _app in _LAUNCHABLE_APPS.values():
         ),
     })
 
+
+
+def _github_public_get(path: str):
+    """Read public GitHub repository metadata without account credentials."""
+    request = urllib.request.Request(
+        "https://api.github.com" + path,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "INTENT-Workspace/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ValueError("That public GitHub repository or README was not found.") from error
+        raise RuntimeError(f"GitHub returned HTTP {error.code}; public API rate limits may apply.") from error
+    except (urllib.error.URLError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise RuntimeError(f"Could not read GitHub public data: {error}") from error
+
+
+def _github_repo_path(query: str) -> str:
+    parts = query.strip().strip("/").split("/")
+    if len(parts) < 2 or not all(parts[:2]):
+        raise ValueError("Please provide a public repository as owner/repository.")
+    owner, name = parts[0], parts[1]
+    if any(char in owner + name for char in " ?#"):
+        raise ValueError("Repository must be supplied as owner/repository.")
+    return f"/repos/{urllib.parse.quote(owner, safe='')}/{urllib.parse.quote(name, safe='')}"
 
 def _search_openalex(query: str, limit: int = 5):
     """Search OpenAlex scholarly works using its public REST API."""
@@ -374,6 +405,34 @@ def execute_app_command(app_id: str, action: str, query: str, google_access_toke
             "action": action,
             "access": "public_read_only",
             "results": _search_github(clean_query),
+        }
+
+    if app_id == "github" and action == "get_repository":
+        repo_data = _github_public_get(_github_repo_path(clean_query))
+        return {
+            "app_id": app_id, "action": action, "access": "public_read_only",
+            "name": repo_data.get("full_name"),
+            "description": repo_data.get("description"),
+            "stars": repo_data.get("stargazers_count"),
+            "language": repo_data.get("language"),
+            "license": (repo_data.get("license") or {}).get("spdx_id"),
+            "default_branch": repo_data.get("default_branch"),
+            "url": repo_data.get("html_url"),
+        }
+
+    if app_id == "github" and action == "read_readme":
+        repo_path = _github_repo_path(clean_query)
+        readme = _github_public_get(repo_path + "/readme")
+        try:
+            content = __import__("base64").b64decode(readme.get("content", "")).decode("utf-8", errors="replace")
+        except Exception as error:
+            raise RuntimeError("GitHub README could not be decoded.") from error
+        return {
+            "app_id": app_id, "action": action, "access": "public_read_only",
+            "repository": clean_query.strip(),
+            "content": content[:12000],
+            "url": readme.get("html_url"),
+            "note": "Only the first 12,000 characters are returned.",
         }
 
     if app_id == "openalex" and action == "search_works":
