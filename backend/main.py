@@ -408,6 +408,156 @@ def get_workspaces(
 
 
 
+@app.get("/projects/{project_id}/memory")
+def list_project_memory(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """List saved project-wide notes, decisions, progress and tasks."""
+    project = db.query(models.Project).filter(
+        models.Project.id == project_id,
+        models.Project.user_id == current_user.id
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found.")
+
+    items = db.query(models.ProjectMemory).filter(
+        models.ProjectMemory.project_id == project_id,
+        models.ProjectMemory.user_id == current_user.id
+    ).order_by(models.ProjectMemory.id.desc()).limit(100).all()
+
+    return {
+        "project_id": project_id,
+        "memory": [{
+            "id": item.id,
+            "memory_type": item.memory_type,
+            "content": item.content,
+            "source_workspace_id": item.source_workspace_id,
+            "created_at": item.created_at,
+            "updated_at": item.updated_at
+        } for item in items]
+    }
+
+
+@app.post("/projects/{project_id}/memory")
+def add_project_memory(
+    project_id: int,
+    payload: dict = Body(...),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Save one piece of information that should be available across project chats."""
+    project = db.query(models.Project).filter(
+        models.Project.id == project_id,
+        models.Project.user_id == current_user.id
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found.")
+
+    content = str(payload.get("content", "")).strip()
+    memory_type = str(payload.get("memory_type", "note")).strip().lower()
+    source_workspace_id = payload.get("source_workspace_id")
+    allowed_types = {"note", "decision", "progress", "task"}
+    if not content:
+        raise HTTPException(status_code=400, detail="Memory content cannot be empty.")
+    if len(content) > 4000:
+        raise HTTPException(status_code=400, detail="Memory content cannot exceed 4000 characters.")
+    if memory_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="memory_type must be note, decision, progress or task.")
+
+    if source_workspace_id is not None:
+        try:
+            source_workspace_id = int(source_workspace_id)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="source_workspace_id must be a workspace ID.")
+        source_workspace = db.query(models.Workspace).filter(
+            models.Workspace.id == source_workspace_id,
+            models.Workspace.owner_id == current_user.id,
+            models.Workspace.project_id == project_id
+        ).first()
+        if not source_workspace:
+            raise HTTPException(status_code=404, detail="Source workspace not found in this project.")
+
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    item = models.ProjectMemory(
+        project_id=project_id,
+        user_id=current_user.id,
+        source_workspace_id=source_workspace_id,
+        memory_type=memory_type,
+        content=content,
+        created_at=now,
+        updated_at=now
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {
+        "id": item.id,
+        "project_id": item.project_id,
+        "memory_type": item.memory_type,
+        "content": item.content,
+        "source_workspace_id": item.source_workspace_id,
+        "created_at": item.created_at,
+        "updated_at": item.updated_at
+    }
+
+
+@app.patch("/projects/{project_id}/memory/{memory_id}")
+def update_project_memory(
+    project_id: int,
+    memory_id: int,
+    payload: dict = Body(...),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    item = db.query(models.ProjectMemory).filter(
+        models.ProjectMemory.id == memory_id,
+        models.ProjectMemory.project_id == project_id,
+        models.ProjectMemory.user_id == current_user.id
+    ).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Project memory item not found.")
+
+    if "content" in payload:
+        content = str(payload["content"]).strip()
+        if not content or len(content) > 4000:
+            raise HTTPException(status_code=400, detail="Memory content must contain 1 to 4000 characters.")
+        item.content = content
+    if "memory_type" in payload:
+        memory_type = str(payload["memory_type"]).strip().lower()
+        if memory_type not in {"note", "decision", "progress", "task"}:
+            raise HTTPException(status_code=400, detail="memory_type must be note, decision, progress or task.")
+        item.memory_type = memory_type
+
+    from datetime import datetime, timezone
+    item.updated_at = datetime.now(timezone.utc).isoformat()
+    db.commit()
+    db.refresh(item)
+    return {"id": item.id, "memory_type": item.memory_type, "content": item.content,
+            "updated_at": item.updated_at}
+
+
+@app.delete("/projects/{project_id}/memory/{memory_id}")
+def delete_project_memory(
+    project_id: int,
+    memory_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    item = db.query(models.ProjectMemory).filter(
+        models.ProjectMemory.id == memory_id,
+        models.ProjectMemory.project_id == project_id,
+        models.ProjectMemory.user_id == current_user.id
+    ).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Project memory item not found.")
+    db.delete(item)
+    db.commit()
+    return {"deleted": True, "memory_id": memory_id}
+
+
 @app.post("/projects")
 def create_project(
     payload: dict = Body(...),
