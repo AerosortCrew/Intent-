@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_, inspect, text
 from jose import JWTError
 
-from agents.master_agent import understand_goal
+from agents.master_agent import understand_goal, understand_command
 from integrations.app_catalog import APP_CATALOG, APP_CATEGORIES
 from integrations.command_tools import AVAILABLE_COMMAND_TOOLS, execute_app_command
 from database.database import engine, Base, get_db
@@ -19,7 +19,7 @@ from auth import (
     create_access_token,
     decode_access_token
 )
-from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest
+from schemas import UserRegister, UserLogin, UserResponse, GoalRequest, MasterCommandRequest, MasterAskRequest
 
 app = FastAPI(
     title="INTENT API",
@@ -314,4 +314,40 @@ def run_master_command(
         raise HTTPException(
             status_code=502,
             detail=f"The app service could not complete the request: {str(error)[:180]}"
+        )
+
+
+
+@app.post("/master/ask")
+def ask_master_agent(
+    request: MasterAskRequest,
+    current_user: models.User = Depends(get_current_user)
+):
+    """Let GPT-OSS select and execute an available app tool from natural language."""
+    route = understand_command(request.message)
+    if "error" in route:
+        raise HTTPException(status_code=502, detail=route["error"])
+
+    try:
+        result = execute_app_command(
+            app_id=route["app_id"],
+            action=route["action"],
+            query=route["query"]
+        )
+        return {
+            "status": "success",
+            "selected_app": route["app_id"],
+            "selected_action": route["action"],
+            "reason": route["reason"],
+            "model_provider": route["provider"],
+            "model": route["model"],
+            "access": "public_read_only",
+            "result": result
+        }
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"The selected app could not complete the request: {str(error)[:180]}"
         )
