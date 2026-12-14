@@ -115,7 +115,7 @@ async function api(path, options={}) {
   let data;
   try { data = raw ? JSON.parse(raw) : {}; }
   catch { 
-    const preview = raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,180);
+    const preview = raw.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,180);
     throw new Error("Server returned non-JSON ("+response.status+"). "+(preview||"Empty response"));
   }
   if(!response.ok) {
