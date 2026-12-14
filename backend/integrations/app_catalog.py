@@ -21,10 +21,13 @@ APP_CATALOG = [
     # Presentations
     {"id": "powerpoint", "name": "Microsoft PowerPoint", "category": "Presentations", "url": "https://www.microsoft365.com/launch/powerpoint", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
     {"id": "google-slides", "name": "Google Slides", "category": "Presentations", "url": "https://slides.google.com/", "connection": "Google Slides API via user OAuth", "status": "Master Agent can create presentations after Google account authorisation"},
+    {"id": "google-sheets", "name": "Google Sheets", "category": "Data Analysis", "url": "https://sheets.google.com/", "connection": "Google Sheets API via user OAuth", "status": "Master Agent can create spreadsheets after Google account authorisation"},
     {"id": "gamma", "name": "Gamma", "category": "Presentations", "url": "https://gamma.app/", "connection": "Web link / supported integrations", "status": "Link available"},
 
     # Documentation (INTENT will provide its own knowledge-management workspace)
     {"id": "word", "name": "Microsoft Word", "category": "Documentation", "url": "https://www.microsoft365.com/launch/word", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
+    {"id": "excel", "name": "Microsoft Excel", "category": "Data Analysis", "url": "https://www.microsoft365.com/launch/excel", "connection": "Microsoft Graph API", "status": "Launch available; API integration planned"},
+    {"id": "power-bi", "name": "Microsoft Power BI", "category": "Data Analysis", "url": "https://app.powerbi.com/", "connection": "Power BI REST API", "status": "Launch available; API integration planned"},
     {"id": "google-docs", "name": "Google Docs", "category": "Documentation", "url": "https://docs.google.com/", "connection": "Google Docs API via user OAuth", "status": "Master Agent can create documents after Google account authorisation"},
 
     # Programming
