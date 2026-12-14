@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Body
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -39,6 +39,9 @@ Base.metadata.create_all(bind=engine)
 if "workspace_data" not in {column["name"] for column in inspect(engine).get_columns("workspaces")}:
     with engine.begin() as connection:
         connection.execute(text("ALTER TABLE workspaces ADD COLUMN workspace_data TEXT"))
+if "project_id" not in {column["name"] for column in inspect(engine).get_columns("workspaces")}:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE workspaces ADD COLUMN project_id INTEGER REFERENCES projects(id)"))
 
 security = HTTPBearer()
 
@@ -395,6 +398,115 @@ def get_workspaces(
 
 
 
+@app.post("/projects")
+def create_project(
+    payload: dict = Body(...),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """Create a project that can contain multiple independent workspaces/chats."""
+    name = str(payload.get("name", "")).strip()[:120]
+    instructions = str(payload.get("instructions", "")).strip()[:4000]
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Project name must contain at least 2 characters.")
+    from datetime import datetime, timezone
+    project = models.Project(
+        user_id=current_user.id,
+        name=name,
+        instructions=instructions or None,
+        created_at=datetime.now(timezone.utc).isoformat()
+    )
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+    return {"id": project.id, "name": project.name, "instructions": project.instructions, "workspaces": []}
+
+
+@app.get("/projects")
+def list_projects(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    projects = db.query(models.Project).filter(
+        models.Project.user_id == current_user.id
+    ).order_by(models.Project.id.desc()).all()
+    return [{
+        "id": project.id,
+        "name": project.name,
+        "instructions": project.instructions,
+        "workspaces": [{
+            "id": workspace.id,
+            "title": workspace.title,
+            "goal": workspace.goal
+        } for workspace in project.workspaces if workspace.owner_id == current_user.id]
+    } for project in projects]
+
+
+@app.patch("/projects/{project_id}")
+def update_project(
+    project_id: int,
+    payload: dict = Body(...),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    project = db.query(models.Project).filter(
+        models.Project.id == project_id,
+        models.Project.user_id == current_user.id
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if "name" in payload:
+        name = str(payload["name"]).strip()[:120]
+        if len(name) < 2:
+            raise HTTPException(status_code=400, detail="Project name must contain at least 2 characters.")
+        project.name = name
+    if "instructions" in payload:
+        project.instructions = str(payload["instructions"]).strip()[:4000] or None
+    db.commit()
+    return {"id": project.id, "name": project.name, "instructions": project.instructions}
+
+
+@app.post("/projects/{project_id}/workspaces/{workspace_id}")
+def add_workspace_to_project(
+    project_id: int,
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    project = db.query(models.Project).filter(
+        models.Project.id == project_id,
+        models.Project.user_id == current_user.id
+    ).first()
+    workspace = db.query(models.Workspace).filter(
+        models.Workspace.id == workspace_id,
+        models.Workspace.owner_id == current_user.id
+    ).first()
+    if not project or not workspace:
+        raise HTTPException(status_code=404, detail="Project or workspace not found.")
+    workspace.project_id = project.id
+    db.commit()
+    return {"project_id": project.id, "workspace_id": workspace.id, "message": "Workspace added to project."}
+
+
+@app.delete("/projects/{project_id}/workspaces/{workspace_id}")
+def remove_workspace_from_project(
+    project_id: int,
+    workspace_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    workspace = db.query(models.Workspace).filter(
+        models.Workspace.id == workspace_id,
+        models.Workspace.owner_id == current_user.id,
+        models.Workspace.project_id == project_id
+    ).first()
+    if not workspace:
+        raise HTTPException(status_code=404, detail="Project workspace not found.")
+    workspace.project_id = None
+    db.commit()
+    return {"message": "Workspace removed from project."}
+
+
 @app.get("/workspaces/{workspace_id}/files")
 def list_workspace_files(
     workspace_id: int,
@@ -526,6 +638,14 @@ def send_workspace_chat(
         if item.result_json:
             context_lines.append("previous_app_output: " + item.result_json[:3500])
     conversation_context = "\n".join(context_lines)
+
+    if workspace.project_id:
+        project = db.query(models.Project).filter(
+            models.Project.id == workspace.project_id,
+            models.Project.user_id == current_user.id
+        ).first()
+        if project and project.instructions:
+            conversation_context += "\n\nPROJECT INSTRUCTIONS (apply across chats in this project):\n" + project.instructions
 
     uploaded_files = db.query(models.WorkspaceFile).filter(
         models.WorkspaceFile.workspace_id == workspace_id,
