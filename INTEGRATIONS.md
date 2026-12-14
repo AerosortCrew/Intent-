@@ -2,6 +2,10 @@
 
 This document separates real app actions from launch-only handoffs. A catalogue entry or website link does not mean INTENT can read or change that app's data.
 
+## Workspace chat
+
+Each workspace now has a persistent chat history. The chat sends the latest message together with the workspace goal and up to the 11 most recent prior messages to the Master Agent for tool routing. The Master Agent executes one implemented action per message and returns the result in the conversation. Multi-app chains, automatic cross-app content transfer, and conversational free-form answers are not yet implemented; unsupported actions are reported honestly.
+
 ## Master Agent actions currently implemented
 
 | Application | Action | Access |
