@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 from integrations.master_tools import _search_wikipedia, _search_github
+from integrations.google_workspace import list_drive_files, create_google_doc, create_google_presentation
 
 
 AVAILABLE_COMMAND_TOOLS = [
@@ -299,7 +300,7 @@ def _search_world_bank_indicators(query: str, limit: int = 5):
     return {"query":query,"results":matches,"note":"This finds indicator definitions only; downloading values and charting are not implemented yet."}
 
 
-def execute_app_command(app_id: str, action: str, query: str):
+def execute_app_command(app_id: str, action: str, query: str, google_access_token: str = None):
     """Execute one supported app action; never implies private account access."""
     clean_query = query.strip()
     if not clean_query:
@@ -364,5 +365,27 @@ def execute_app_command(app_id: str, action: str, query: str):
         return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_wikimedia_commons(clean_query)}
     if app_id == "world-bank" and action == "search_indicators":
         return {"app_id":app_id,"action":action,"access":"public_read_only",**_search_world_bank_indicators(clean_query)}
+
+
+    if app_id == "google-drive" and action == "list_files":
+        if not google_access_token:
+            raise ValueError("Connect Google Workspace in INTENT before using Google Drive.")
+        return {"app_id": app_id, "action": action, "access": "user_oauth",
+                **list_drive_files(google_access_token, clean_query)}
+
+    if app_id == "google-docs" and action == "create_document":
+        if not google_access_token:
+            raise ValueError("Connect Google Workspace in INTENT before using Google Docs.")
+        parts = clean_query.split("\\n---\\n", 1)
+        title = parts[0].strip()[:200] or "Created with INTENT"
+        content = parts[1].strip() if len(parts) > 1 else ""
+        return {"app_id": app_id, "action": action, "access": "user_oauth",
+                **create_google_doc(google_access_token, title, content)}
+
+    if app_id == "google-slides" and action == "create_presentation":
+        if not google_access_token:
+            raise ValueError("Connect Google Workspace in INTENT before using Google Slides.")
+        return {"app_id": app_id, "action": action, "access": "user_oauth",
+                **create_google_presentation(google_access_token, clean_query[:200])}
 
     raise ValueError("That app action is not available yet. Check GET /master/tools.")
