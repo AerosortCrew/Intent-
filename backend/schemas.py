@@ -35,3 +35,12 @@ class MasterCommandRequest(BaseModel):
 
 class MasterAskRequest(BaseModel):
     message: str = Field(min_length=2, max_length=1000)
+
+
+class GoogleDocumentCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    content: str = Field(default="", max_length=30000)
+
+
+class GooglePresentationCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
