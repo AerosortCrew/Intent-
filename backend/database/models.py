@@ -48,3 +48,14 @@ class AppConnection(Base):
     account_label = Column(String, nullable=True)
 
     user = relationship("User", back_populates="app_connections")
+
+
+class GoogleWorkspaceConnection(Base):
+    """Encrypted OAuth credentials for one user's Google Workspace account."""
+    __tablename__ = "google_workspace_connections"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    account_email = Column(String, nullable=True)
+    encrypted_credentials = Column(Text, nullable=False)
+    created_at = Column(String, nullable=False)
