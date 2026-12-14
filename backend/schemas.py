@@ -44,3 +44,7 @@ class GoogleDocumentCreate(BaseModel):
 
 class GooglePresentationCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+
+
+class WorkspaceChatRequest(BaseModel):
+    message: str = Field(min_length=2, max_length=2000)
