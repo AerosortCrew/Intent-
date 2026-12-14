@@ -51,6 +51,7 @@ APP_CATALOG = [
 
     # Learning
     {"id": "ncert-epathshala", "name": "NCERT / ePathshala", "category": "Learning", "url": "https://epathshala.nic.in/", "connection": "Educational resource links", "status": "Link available"},
+    {"id": "open-library", "name": "Open Library", "category": "Learning", "url": "https://openlibrary.org/", "connection": "Public books search API connected to Master Agent (read-only)", "status": "Master Agent can search book catalogue; no user account connection"},
     {"id": "coursera", "name": "Coursera", "category": "Learning", "url": "https://www.coursera.org/", "connection": "Web link / supported integrations", "status": "Link available"},
     {"id": "youtube", "name": "YouTube", "category": "Learning", "url": "https://www.youtube.com/", "connection": "YouTube Data API", "status": "Link available; API integration planned"},
 ]
