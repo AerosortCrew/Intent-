@@ -4,3 +4,5 @@ sqlalchemy
 python-jose[cryptography]
 passlib[bcrypt]
 email-validator
+
+cryptography
