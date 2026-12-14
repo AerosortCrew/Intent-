@@ -20,12 +20,12 @@ APP_CATALOG = [
 
     # Presentations
     {"id": "powerpoint", "name": "Microsoft PowerPoint", "category": "Presentations", "url": "https://www.microsoft365.com/launch/powerpoint", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
-    {"id": "google-slides", "name": "Google Slides", "category": "Presentations", "url": "https://slides.google.com/", "connection": "Google Slides API", "status": "Link available; API integration planned"},
+    {"id": "google-slides", "name": "Google Slides", "category": "Presentations", "url": "https://slides.google.com/", "connection": "Google Slides API via user OAuth", "status": "Master Agent can create presentations after Google account authorisation"},
     {"id": "gamma", "name": "Gamma", "category": "Presentations", "url": "https://gamma.app/", "connection": "Web link / supported integrations", "status": "Link available"},
 
     # Documentation (INTENT will provide its own knowledge-management workspace)
     {"id": "word", "name": "Microsoft Word", "category": "Documentation", "url": "https://www.microsoft365.com/launch/word", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
-    {"id": "google-docs", "name": "Google Docs", "category": "Documentation", "url": "https://docs.google.com/", "connection": "Google Docs API", "status": "Link available; API integration planned"},
+    {"id": "google-docs", "name": "Google Docs", "category": "Documentation", "url": "https://docs.google.com/", "connection": "Google Docs API via user OAuth", "status": "Master Agent can create documents after Google account authorisation"},
 
     # Programming
     {"id":"stack-exchange","name":"Stack Exchange","category":"Programming","url":"https://stackexchange.com/","connection":"Public Stack Exchange API connected to Master Agent (read-only)","status":"Master Agent can search public Stack Overflow questions"},
@@ -42,7 +42,7 @@ APP_CATALOG = [
     {"id": "figma", "name": "Figma", "category": "Creative", "url": "https://www.figma.com/", "connection": "Figma API", "status": "Link available; API integration planned"},
 
     # Storage
-    {"id": "google-drive", "name": "Google Drive", "category": "Storage", "url": "https://drive.google.com/", "connection": "Google Drive API / OAuth", "status": "Link available; API integration planned"},
+    {"id": "google-drive", "name": "Google Drive", "category": "Storage", "url": "https://drive.google.com/", "connection": "Google Drive API via user OAuth", "status": "Master Agent can list app-authorised Drive files after Google account authorisation"},
     {"id": "dropbox", "name": "Dropbox", "category": "Storage", "url": "https://www.dropbox.com/", "connection": "Dropbox API / OAuth", "status": "Link available; API integration planned"},
     {"id": "onedrive", "name": "Microsoft OneDrive", "category": "Storage", "url": "https://onedrive.live.com/", "connection": "Microsoft Graph API", "status": "Link available; API integration planned"},
 
