@@ -6,3 +6,5 @@ passlib[bcrypt]
 email-validator
 
 cryptography
+
+python-multipart
