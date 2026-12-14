@@ -30,3 +30,8 @@ class MasterCommandRequest(BaseModel):
     app_id: str = Field(min_length=2, max_length=40)
     action: str = Field(min_length=2, max_length=40)
     query: str = Field(min_length=1, max_length=500)
+
+
+
+class MasterAskRequest(BaseModel):
+    message: str = Field(min_length=2, max_length=1000)
