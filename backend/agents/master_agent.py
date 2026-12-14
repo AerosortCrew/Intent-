@@ -222,26 +222,41 @@ DESIGN RULES:
 3. Select specialised applications that complement one another. They may
    come from different categories. Do not force every category into a workspace.
 4. Create meaningful duos, trios or larger workflows when they improve the task.
-5. Give every selected application a distinct responsibility.
-6. Explain what information or file moves from one step/application to the next.
-7. Use user_access_status and user_connection_method as the signed-in user's
-   saved access preferences. "manual_only" means the user intends to open the app
-   themselves; it does NOT mean the external account is authenticated. "not_connected"
-   means no access preference is saved. The catalogue_status describes catalogue
-   capabilities only, not the user's account connection.
-8. Never claim APIs, OAuth, MCP, or external account connections are configured
-   unless an actual integration explicitly confirms this. Treat integration methods
-   as proposals until implemented and authorized by the user.
-9. Prefer apps marked manual_only when they suit the task, but you may recommend
-   not_connected apps when useful; clearly identify that the user must open or set
-   them up manually. Never imply that a web link transfers data between apps.
-10. Prefer free options, but never claim an API is free unless verified separately.
-11. Do not include Notion. INTENT will build its own documentation and knowledge
+   Prefer a small number of strong combinations over a long list of unrelated apps.
+   A duo or trio must have complementary roles, not duplicate the same capability.
+5. Give every selected application a distinct responsibility. Group apps that
+   contribute to the same outcome inside the same panel where appropriate.
+6. Explain the handoff between each pair of consecutive workflow steps in concrete
+   terms: identify the exact output from the previous app and how the user supplies
+   it to the next app.
+7. Classify each handoff honestly in the step's action or input description:
+   "manual handoff" when the user must copy, download, upload, or paste content;
+   "automatic handoff" only when an implemented and authorised integration is
+   explicitly confirmed. Never describe a proposed API or a website link as automatic.
+8. Make workflows demonstrable: each step should produce a useful artefact or
+   decision that the next step can use. Avoid vague actions such as "use AI" or
+   "continue the work".
+9. Choose apps based on the user's actual goal, not popularity. Do not add an app
+   just to fill a category. For a simple goal, a focused workspace with one or two
+   apps is better than an oversized group.
+10. Use user_access_status and user_connection_method as the signed-in user's
+    saved access preferences. "manual_only" means the user intends to open the app
+    themselves; it does NOT mean the external account is authenticated. "not_connected"
+    means no access preference is saved. The catalogue_status describes catalogue
+    capabilities only, not the user's account connection.
+11. Never claim APIs, OAuth, MCP, or external account connections are configured
+    unless an actual integration explicitly confirms this. Treat integration methods
+    as proposals until implemented and authorized by the user.
+12. Prefer apps marked manual_only when they suit the task, but you may recommend
+    not_connected apps when useful; clearly identify that the user must open or set
+    them up manually. Never imply that a web link transfers data between apps.
+13. Prefer free options, but never claim an API is free unless verified separately.
+14. Do not include Notion. INTENT will build its own documentation and knowledge
     management capabilities.
-12. Make the layout adaptive: choose a sensible layout mode and arrange panels
+15. Make the layout adaptive: choose a sensible layout mode and arrange panels
     according to the user's main activity.
-13. Keep the first version achievable. Avoid unnecessary tools and oversized groups.
-14. If important details are missing, state assumptions and ask a small number
+16. Keep the first version achievable. Avoid unnecessary tools and oversized groups.
+17. If important details are missing, state assumptions and ask a small number
     of useful follow-up questions. Still generate a reasonable starting workspace.
 
 RETURN ONLY VALID JSON using exactly this structure:
