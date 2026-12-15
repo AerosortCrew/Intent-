@@ -455,7 +455,10 @@ body{background:#090e18;color:#edf2fb}
 </section>
 <section class="card section app-directory" id="appDirectorySection"><div class="topline"><div><div class="eyebrow">CONNECTED ECOSYSTEM</div><h2 style="margin:0">Application directory</h2></div><span id="appCount" class="muted">Loading apps…</span></div><div id="apps" class="panels" style="margin-top:15px"></div></section>
 </main>
-<script>
+<script type="module">
+import { createAuthClient } from "https://esm.sh/@neon/auth";
+
+const authClient = createAuthClient("https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth");
 let token = "";
 let activeWorkspaceId = null;
 const $ = id => document.getElementById(id);
@@ -485,7 +488,6 @@ async function api(path, options={}) {
 const SESSION_KEY="intent_session_token_v1";
 function clearSavedSession(message="Signed out.") {
   token="";
-  try { localStorage.removeItem(SESSION_KEY); } catch {}
   $("createBtn").disabled=true; $("commandBtn").disabled=true; $("chatSendBtn").disabled=true;
   $("loginStatus").textContent=message;
   $("logoutBtn").classList.add("hidden");
@@ -500,8 +502,6 @@ function clearSavedSession(message="Signed out.") {
 }
 function saveSession(value) {
   token=value;
-  try { localStorage.setItem(SESSION_KEY,value); }
-  catch { $("loginStatus").textContent="Signed in, but this browser blocked session storage. You may need to sign in again."; }
   $("logoutBtn").classList.remove("hidden");
   $("profileWrap").classList.add("is-authenticated");
   $("profileTriggerLabel").textContent="Account";
@@ -544,25 +544,38 @@ $("googleDisconnectBtn").addEventListener("click",async()=>{
   catch(e){$("googleStatus").textContent=e.message}
 });
 async function signIn(){
-  const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in…";
+  const btn=$("loginBtn"); btn.disabled=true; $("registerBtn").disabled=true; $("loginStatus").textContent="Signing in with Neon Auth…";
   try{
-    const data=await api("/login",{method:"POST",body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    saveSession(data.access_token); $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId; $("loginStatus").textContent="Signed in. You can generate a workspace and use GPT-OSS Master AI."; refreshGoogleStatus(); loadSavedWorkspaces(); loadProjects();
-    $("password").value="";
+    const result=await authClient.signIn.email({email:$("email").value.trim(),password:$("password").value});
+    if(result.error) throw new Error(result.error.message||"Could not sign in.");
+    const tokenResult=await authClient.token();
+    if(tokenResult.error||!tokenResult.data?.token) throw new Error(tokenResult.error?.message||"Neon Auth did not return a session token.");
+    saveSession(tokenResult.data.token);
+    const me=await api("/me");
+    $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId;
+    $("loginStatus").textContent="Signed in. Your INTENT projects are ready.";
+    $("profileAvatar").textContent=(me.username||"I").slice(0,1).toUpperCase();
+    $("profileMenuTitle").textContent="Welcome back, "+(me.username||"there");
+    $("password").value=""; refreshGoogleStatus(); loadSavedWorkspaces(); loadProjects();
   }catch(e){$("loginStatus").textContent=e.message;token="";$("createBtn").disabled=true;$("commandBtn").disabled=true}
   finally{btn.disabled=false;$("registerBtn").disabled=false}
 }
-$("logoutBtn").addEventListener("click",()=>{clearSavedSession("You have been logged out.");activeWorkspaceId=null;$("workspaceChat").classList.add("hidden");$("output").innerHTML='<div class="empty">Sign in and create a workspace.</div>';});
+$("logoutBtn").addEventListener("click",async()=>{
+  try{await authClient.signOut()}catch{}
+  clearSavedSession("You have been logged out.");activeWorkspaceId=null;$("workspaceChat").classList.add("hidden");$("output").innerHTML='<div class="empty">Sign in and create a workspace.</div>';
+});
 async function restoreSession(){
-  let saved=""; try { saved=localStorage.getItem(SESSION_KEY)||""; } catch {}
-  if(!saved)return;
-  token=saved; $("loginStatus").textContent="Restoring your session…";
+  $("loginStatus").textContent="Checking your Neon Auth session…";
   try {
+    const sessionResult=await authClient.getSession();
+    const session=sessionResult.data?.session||sessionResult.data;
+    if(sessionResult.error||!session?.user){clearSavedSession("Sign in to access your INTENT workspace.");return}
+    const tokenResult=await authClient.token();
+    if(tokenResult.error||!tokenResult.data?.token) throw new Error(tokenResult.error?.message||"Could not restore your session token.");
+    saveSession(tokenResult.data.token);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false;
     $("loginStatus").textContent="Welcome back, "+(me.username||"").toString()+". You are still signed in.";
-    $("logoutBtn").classList.remove("hidden");
-    $("profileWrap").classList.add("is-authenticated");
     $("profileAvatar").textContent=(me.username||"I").slice(0,1).toUpperCase();
     $("profileMenuTitle").textContent="Welcome back, "+(me.username||"there");
     $("profileMenuSubtitle").textContent="Signed in · Your projects are synced";
@@ -571,14 +584,25 @@ async function restoreSession(){
 }
 $("loginBtn").addEventListener("click",signIn);
 $("registerBtn").addEventListener("click",async()=>{
-  const btn=$("registerBtn"); btn.disabled=true; $("loginBtn").disabled=true; $("loginStatus").textContent="Creating your account…";
+  const btn=$("registerBtn"); btn.disabled=true; $("loginBtn").disabled=true; $("loginStatus").textContent="Creating your Neon Auth account…";
   try{
     const username=$("username").value.trim(), email=$("email").value.trim(), password=$("password").value;
     if(username.length<3) throw new Error("Choose a username with at least 3 characters.");
     if(password.length<8) throw new Error("Use a password with at least 8 characters.");
-    await api("/register",{method:"POST",body:JSON.stringify({username,email,password})});
+    const created=await authClient.signUp.email({name:username,email,password});
+    if(created.error) throw new Error(created.error.message||"Could not create your account.");
     $("loginStatus").textContent="Account created. Signing you in…";
-    await signIn();
+    const signedIn=await authClient.signIn.email({email,password});
+    if(signedIn.error) throw new Error(signedIn.error.message||"Account created, but sign-in failed. Please sign in.");
+    const tokenResult=await authClient.token();
+    if(tokenResult.error||!tokenResult.data?.token) throw new Error(tokenResult.error?.message||"Account created, but no session token was returned.");
+    saveSession(tokenResult.data.token);
+    const me=await api("/me");
+    $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId;
+    $("loginStatus").textContent="Account created. Welcome to INTENT, "+me.username+"!";
+    $("profileAvatar").textContent=(me.username||"I").slice(0,1).toUpperCase();
+    $("profileMenuTitle").textContent="Your INTENT account"; $("profileMenuSubtitle").textContent="Signed in · Your projects are synced";
+    $("password").value=""; refreshGoogleStatus(); loadSavedWorkspaces(); loadProjects();
   }catch(e){$("loginStatus").textContent=e.message}
   finally{btn.disabled=false;$("loginBtn").disabled=false}
 });
