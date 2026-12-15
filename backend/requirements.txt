@@ -9,3 +9,4 @@ email-validator
 cryptography
 
 python-multipart
+psycopg[binary]>=3.2,<4
