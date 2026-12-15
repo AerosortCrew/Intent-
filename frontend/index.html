@@ -458,7 +458,33 @@ body{background:#090e18;color:#edf2fb}
 <script type="module">
 import { createAuthClient } from "https://esm.sh/@neon/auth";
 
-const authClient = createAuthClient("https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth");
+const NEON_AUTH_URL = "https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth";
+const authClient = createAuthClient(NEON_AUTH_URL);
+
+// Get the API JWT from the SDK first, then fall back to Neon Auth's token endpoint.
+async function getSessionJwt() {
+  let sdkError = "";
+  try {
+    const result = await authClient.token();
+    if (!result.error && result.data?.token) return result.data.token;
+    sdkError = result.error?.message || "The SDK returned no token.";
+  } catch (error) {
+    sdkError = error?.message || "The SDK token request failed.";
+  }
+
+  const response = await fetch(NEON_AUTH_URL + "/token", {
+    method: "GET",
+    credentials: "include",
+    headers: { "Accept": "application/json" }
+  });
+  let payload = {};
+  try { payload = await response.json(); } catch {}
+  const directToken = payload?.token || payload?.data?.token;
+  if (response.ok && directToken) return directToken;
+
+  const detail = payload?.message || payload?.error || ("HTTP " + response.status);
+  throw new Error("Neon Auth could not provide a JWT (" + detail + "). " + sdkError);
+}
 let token = "";
 let activeWorkspaceId = null;
 const $ = id => document.getElementById(id);
@@ -548,9 +574,8 @@ async function signIn(){
   try{
     const result=await authClient.signIn.email({email:$("email").value.trim(),password:$("password").value});
     if(result.error) throw new Error(result.error.message||"Could not sign in.");
-    const tokenResult=await authClient.token();
-    if(tokenResult.error||!tokenResult.data?.token) throw new Error(tokenResult.error?.message||"Neon Auth did not return a session token.");
-    saveSession(tokenResult.data.token);
+    const sessionToken=await getSessionJwt();
+    saveSession(sessionToken);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId;
     $("loginStatus").textContent="Signed in. Your INTENT projects are ready.";
@@ -570,9 +595,8 @@ async function restoreSession(){
     const sessionResult=await authClient.getSession();
     const session=sessionResult.data?.session||sessionResult.data;
     if(sessionResult.error||!session?.user){clearSavedSession("Sign in to access your INTENT workspace.");return}
-    const tokenResult=await authClient.token();
-    if(tokenResult.error||!tokenResult.data?.token) throw new Error(tokenResult.error?.message||"Could not restore your session token.");
-    saveSession(tokenResult.data.token);
+    const sessionToken=await getSessionJwt();
+    saveSession(sessionToken);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false;
     $("loginStatus").textContent="Welcome back, "+(me.username||"").toString()+". You are still signed in.";
@@ -594,9 +618,8 @@ $("registerBtn").addEventListener("click",async()=>{
     $("loginStatus").textContent="Account created. Signing you in…";
     const signedIn=await authClient.signIn.email({email,password});
     if(signedIn.error) throw new Error(signedIn.error.message||"Account created, but sign-in failed. Please sign in.");
-    const tokenResult=await authClient.token();
-    if(tokenResult.error||!tokenResult.data?.token) throw new Error(tokenResult.error?.message||"Account created, but no session token was returned.");
-    saveSession(tokenResult.data.token);
+    const sessionToken=await getSessionJwt();
+    saveSession(sessionToken);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId;
     $("loginStatus").textContent="Account created. Welcome to INTENT, "+me.username+"!";
