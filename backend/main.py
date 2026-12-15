@@ -11,7 +11,7 @@ from sqlalchemy import or_, inspect, text
 from jose import JWTError
 import jwt as pyjwt
 from jwt import PyJWKClient
-from jwt.exceptions import PyJWKClientError
+from jwt.exceptions import PyJWKClientError, InvalidSignatureError
 
 from agents.master_agent import understand_goal, understand_command, understand_workflow
 from integrations.app_catalog import APP_CATALOG, APP_CATEGORIES
@@ -141,6 +141,7 @@ def get_current_user(
 
     # First accept signed Neon Auth (EdDSA) session tokens.
     try:
+        token_header = pyjwt.get_unverified_header(token)
         try:
             signing_key = _neon_jwks_client.get_signing_key_from_jwt(token).key
         except PyJWKClientError as key_lookup_error:
@@ -148,18 +149,43 @@ def get_current_user(
             # If Neon currently publishes exactly one signing key, it is safe
             # to try that key: the signature is still fully verified below.
             # Never guess when the JWKS contains multiple signing keys.
-            token_header = pyjwt.get_unverified_header(token)
             available_keys = _neon_jwks_client.get_signing_keys(refresh=True)
             if token_header.get("alg") != "EdDSA" or len(available_keys) != 1:
                 raise key_lookup_error
             signing_key = available_keys[0].key
-        payload = pyjwt.decode(
-            token,
-            signing_key,
-            algorithms=["EdDSA"],
-            issuer=NEON_AUTH_BASE_URL,
-            options={"verify_aud": False}
-        )
+
+        try:
+            payload = pyjwt.decode(
+                token,
+                signing_key,
+                algorithms=["EdDSA"],
+                issuer=NEON_AUTH_BASE_URL,
+                options={"verify_aud": False}
+            )
+        except InvalidSignatureError:
+            # A cached JWKS can contain an older key with the same kid.
+            # Force one refresh, then retry only with the matching refreshed
+            # kid (or the sole EdDSA key when the token has no kid).
+            available_keys = _neon_jwks_client.get_signing_keys(refresh=True)
+            token_kid = token_header.get("kid")
+            if token_header.get("alg") != "EdDSA":
+                raise
+            if token_kid:
+                matching_keys = [key for key in available_keys if key.key_id == token_kid]
+                if len(matching_keys) != 1:
+                    raise
+                signing_key = matching_keys[0].key
+            elif len(available_keys) == 1:
+                signing_key = available_keys[0].key
+            else:
+                raise
+            payload = pyjwt.decode(
+                token,
+                signing_key,
+                algorithms=["EdDSA"],
+                issuer=NEON_AUTH_BASE_URL,
+                options={"verify_aud": False}
+            )
         neon_user_id = str(payload.get("sub") or "").strip()
         email = str(payload.get("email") or "").strip().lower()
         if not neon_user_id or not email:
