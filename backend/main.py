@@ -11,6 +11,7 @@ from sqlalchemy import or_, inspect, text
 from jose import JWTError
 import jwt as pyjwt
 from jwt import PyJWKClient
+from jwt.exceptions import PyJWKClientError
 
 from agents.master_agent import understand_goal, understand_command, understand_workflow
 from integrations.app_catalog import APP_CATALOG, APP_CATEGORIES
@@ -140,7 +141,18 @@ def get_current_user(
 
     # First accept signed Neon Auth (EdDSA) session tokens.
     try:
-        signing_key = _neon_jwks_client.get_signing_key_from_jwt(token).key
+        try:
+            signing_key = _neon_jwks_client.get_signing_key_from_jwt(token).key
+        except PyJWKClientError as key_lookup_error:
+            # Some compatible JWT issuers may omit or vary the kid header.
+            # If Neon currently publishes exactly one signing key, it is safe
+            # to try that key: the signature is still fully verified below.
+            # Never guess when the JWKS contains multiple signing keys.
+            token_header = pyjwt.get_unverified_header(token)
+            available_keys = _neon_jwks_client.get_signing_keys(refresh=True)
+            if token_header.get("alg") != "EdDSA" or len(available_keys) != 1:
+                raise key_lookup_error
+            signing_key = available_keys[0].key
         payload = pyjwt.decode(
             token,
             signing_key,
