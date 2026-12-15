@@ -121,9 +121,13 @@ def login(request: UserLogin, db: Session = Depends(get_db)):
     }
 
 
+NEON_AUTH_BASE_URL = os.getenv(
+    "NEON_AUTH_BASE_URL",
+    "https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth"
+).rstrip("/")
 NEON_AUTH_JWKS_URL = os.getenv(
     "NEON_AUTH_JWKS_URL",
-    "https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json"
+    f"{NEON_AUTH_BASE_URL}/.well-known/jwks.json"
 )
 _neon_jwks_client = PyJWKClient(NEON_AUTH_JWKS_URL)
 
@@ -141,6 +145,7 @@ def get_current_user(
             token,
             signing_key,
             algorithms=["EdDSA"],
+            issuer=NEON_AUTH_BASE_URL,
             options={"verify_aud": False}
         )
         neon_user_id = str(payload.get("sub") or "").strip()
@@ -186,8 +191,13 @@ def get_current_user(
         return user
     except HTTPException:
         raise
-    except Exception:
-        pass
+    except Exception as neon_error:
+        # Keep the diagnostic useful without ever logging or returning the bearer token.
+        print(f"Neon Auth verification failed ({type(neon_error).__name__}): {neon_error}")
+        raise HTTPException(
+            status_code=401,
+            detail=f"Neon Auth verification failed ({type(neon_error).__name__}). Please retry; if it continues, share this error type with support."
+        )
 
     # Backward compatibility for existing INTENT-issued tokens during migration.
     try:
