@@ -11,6 +11,7 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+    neon_auth_id = Column(String, unique=True, index=True, nullable=True)
 
     workspaces = relationship("Workspace", back_populates="owner")
     app_connections = relationship("AppConnection", back_populates="user", cascade="all, delete-orphan")
