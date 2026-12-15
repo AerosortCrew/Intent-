@@ -462,7 +462,12 @@ const NEON_AUTH_URL = "https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.
 const authClient = createAuthClient(NEON_AUTH_URL);
 
 // Get the API JWT from the SDK first, then fall back to Neon Auth's token endpoint.
-async function getSessionJwt() {
+async function getSessionJwt(sessionData) {
+  // Neon Auth includes the API JWT in the session response.
+  const session = sessionData?.session || sessionData;
+  const sessionJwt = session?.access_token || session?.token;
+  if (sessionJwt) return sessionJwt;
+
   let sdkError = "";
   try {
     const result = await authClient.token();
@@ -574,7 +579,7 @@ async function signIn(){
   try{
     const result=await authClient.signIn.email({email:$("email").value.trim(),password:$("password").value});
     if(result.error) throw new Error(result.error.message||"Could not sign in.");
-    const sessionToken=await getSessionJwt();
+    const sessionToken=await getSessionJwt(result.data);
     saveSession(sessionToken);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId;
@@ -595,7 +600,7 @@ async function restoreSession(){
     const sessionResult=await authClient.getSession();
     const session=sessionResult.data?.session||sessionResult.data;
     if(sessionResult.error||!session?.user){clearSavedSession("Sign in to access your INTENT workspace.");return}
-    const sessionToken=await getSessionJwt();
+    const sessionToken=await getSessionJwt(session);
     saveSession(sessionToken);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false;
@@ -618,7 +623,7 @@ $("registerBtn").addEventListener("click",async()=>{
     $("loginStatus").textContent="Account created. Signing you in…";
     const signedIn=await authClient.signIn.email({email,password});
     if(signedIn.error) throw new Error(signedIn.error.message||"Account created, but sign-in failed. Please sign in.");
-    const sessionToken=await getSessionJwt();
+    const sessionToken=await getSessionJwt(signedIn.data);
     saveSession(sessionToken);
     const me=await api("/me");
     $("createBtn").disabled=false; $("commandBtn").disabled=false; $("chatSendBtn").disabled=!activeWorkspaceId;
