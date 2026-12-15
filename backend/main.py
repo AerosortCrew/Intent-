@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Body
@@ -8,6 +9,8 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, inspect, text
 from jose import JWTError
+import jwt as pyjwt
+from jwt import PyJWKClient
 
 from agents.master_agent import understand_goal, understand_command, understand_workflow
 from integrations.app_catalog import APP_CATALOG, APP_CATEGORIES
@@ -34,6 +37,13 @@ if FRONTEND_DIR.exists():
     app.mount("/app", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 
 Base.metadata.create_all(bind=engine)
+
+# Add the Neon Auth identity mapping without deleting existing INTENT data.
+if "neon_auth_id" not in {column["name"] for column in inspect(engine).get_columns("users")}:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE users ADD COLUMN neon_auth_id VARCHAR"))
+with engine.begin() as connection:
+    connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_neon_auth_id ON users (neon_auth_id)"))
 
 # Add the workspace JSON column to existing SQLite databases without deleting data.
 if "workspace_data" not in {column["name"] for column in inspect(engine).get_columns("workspaces")}:
@@ -111,21 +121,84 @@ def login(request: UserLogin, db: Session = Depends(get_db)):
     }
 
 
+NEON_AUTH_JWKS_URL = os.getenv(
+    "NEON_AUTH_JWKS_URL",
+    "https://ep-dawn-unit-bedj7cxq.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json"
+)
+_neon_jwks_client = PyJWKClient(NEON_AUTH_JWKS_URL)
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db)
 ):
+    token = credentials.credentials
+
+    # First accept signed Neon Auth (EdDSA) session tokens.
     try:
-        payload = decode_access_token(credentials.credentials)
+        signing_key = _neon_jwks_client.get_signing_key_from_jwt(token).key
+        payload = pyjwt.decode(
+            token,
+            signing_key,
+            algorithms=["EdDSA"],
+            options={"verify_aud": False}
+        )
+        neon_user_id = str(payload.get("sub") or "").strip()
+        email = str(payload.get("email") or "").strip().lower()
+        if not neon_user_id or not email:
+            raise HTTPException(status_code=401, detail="Neon Auth token is missing required user details")
+
+        user = db.query(models.User).filter(models.User.neon_auth_id == neon_user_id).first()
+        if user:
+            if user.email.lower() != email:
+                user.email = email
+                db.commit()
+            return user
+
+        # Link an existing INTENT account only when Neon says its email is verified.
+        verified = payload.get("email_verified") is True
+        existing = db.query(models.User).filter(models.User.email == email).first()
+        if existing:
+            if not verified:
+                raise HTTPException(status_code=409, detail="Verify this email in Neon Auth before linking it to an existing INTENT account.")
+            existing.neon_auth_id = neon_user_id
+            db.commit()
+            db.refresh(existing)
+            return existing
+
+        base_name = str(payload.get("name") or email.split("@", 1)[0] or "intent_user")
+        base_username = "".join(ch.lower() if ch.isalnum() else "_" for ch in base_name).strip("_")[:24] or "intent_user"
+        username = base_username
+        suffix = 1
+        while db.query(models.User).filter(models.User.username == username).first():
+            username = f"{base_username[:20]}_{suffix}"
+            suffix += 1
+
+        user = models.User(
+            username=username,
+            email=email,
+            hashed_password=f"neon-auth:{neon_user_id}",
+            neon_auth_id=neon_user_id
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
+    # Backward compatibility for existing INTENT-issued tokens during migration.
+    try:
+        payload = decode_access_token(token)
         user_id = int(payload.get("sub"))
     except (JWTError, TypeError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
     user = db.query(models.User).filter(models.User.id == user_id).first()
-
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
-
     return user
 
 
