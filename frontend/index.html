@@ -338,11 +338,53 @@ body{background:#090e18;color:#edf2fb}
 @media(max-width:760px){.site-header{height:62px;min-height:62px;padding:0 14px}.header-center{display:none}.app-layout{grid-template-columns:1fr;padding:14px 12px 35px}.app-sidebar{position:static;height:auto;min-height:0;max-height:none;order:2}.app-main{order:1}.sidebar-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar-create-project{margin-top:12px}.sidebar-project-list{grid-template-columns:repeat(2,minmax(0,1fr))}.sidebar-bottom{margin-top:12px}.goal-card{padding:18px}.goal-entry-footer{align-items:flex-start;flex-direction:column}.goal-entry-footer button{width:100%}#workspaceChat{margin:0 12px 18px}}
 @media(max-width:440px){.profile-trigger-label,.profile-chevron{display:none}.profile-trigger{padding:5px!important}.sidebar-nav{grid-template-columns:1fr 1fr}.sidebar-project-list{grid-template-columns:1fr}}
 
+ 
+/* Gemini-style project switcher */
+.project-toolbar{position:relative;z-index:45;flex:0 0 auto}
+.project-toolbar-trigger{display:flex;align-items:center;gap:10px;min-width:190px;max-width:285px;margin:0;padding:7px 11px;background:transparent!important;color:#e8eef8!important;border:1px solid transparent;box-shadow:none!important;text-align:left;border-radius:11px}
+.project-toolbar-trigger:hover,.project-toolbar.is-open .project-toolbar-trigger{background:#172337!important;border-color:#2c3d57;transform:none!important}
+.project-toolbar-mark{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:#242b50;color:#b9adff;font-size:15px}
+.project-toolbar-label{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.project-toolbar-label strong{font-size:12px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-toolbar-label small{font-size:10px;color:#8493aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-toolbar-chevron{margin-left:auto;color:#93a2b8;font-size:15px;transition:transform .18s}
+.project-toolbar.is-open .project-toolbar-chevron{transform:rotate(180deg)}
+.project-toolbar-menu{position:absolute;top:calc(100% + 10px);left:0;width:min(330px,calc(100vw - 28px));max-height:min(70vh,520px);overflow:auto;padding:12px;background:#111c2d;border:1px solid #2b3d57;border-radius:15px;box-shadow:0 18px 55px #0006;opacity:0;visibility:hidden;transform:translateY(-5px);transition:opacity .16s,transform .16s,visibility .16s}
+.project-toolbar.is-open .project-toolbar-menu,.project-toolbar:focus-within .project-toolbar-menu{opacity:1;visibility:visible;transform:translateY(0)}
+.project-toolbar-menu-head{display:flex;justify-content:space-between;padding:4px 6px 10px;color:#8798b1;font-size:9px;font-weight:800;letter-spacing:1.2px}
+.project-toolbar-menu-head span+span{color:#a99cff}
+.project-toolbar-list{display:grid;gap:5px}
+.project-toolbar-project{display:flex;align-items:center;gap:9px;width:100%;margin:0;padding:10px;background:transparent!important;color:#e5ebf5!important;border:1px solid transparent;border-radius:9px;box-shadow:none!important;text-align:left}
+.project-toolbar-project:hover,.project-toolbar-project.selected{background:#1b2940!important;border-color:#344966;transform:none!important}
+.project-toolbar-project .project-name{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-toolbar-project .project-meta{font-size:10px;color:#8798b1;white-space:nowrap}
+.project-toolbar-project .project-check{color:#9d91ff;font-size:13px}
+.project-toolbar-workspaces{display:grid;gap:3px;margin:0 0 5px 25px;padding-left:10px;border-left:1px solid #30415b}
+.project-toolbar-workspaces button{margin:0;padding:7px 8px;background:transparent!important;color:#9baac0!important;box-shadow:none!important;text-align:left;font-size:10px;font-weight:550}
+.project-toolbar-workspaces button:hover{background:#1b2940!important;color:#fff!important;transform:none!important}
+.project-toolbar-empty{padding:10px 7px;color:#8998ad;font-size:11px}
+.project-toolbar-create{width:100%;margin:9px 0 0;padding:10px;background:#24264b!important;color:#c5bdff!important;border:1px solid #393968;box-shadow:none!important;text-align:left}
+.project-toolbar-create:hover{background:#30315f!important;transform:none!important}
+@media(max-width:760px){.project-toolbar{order:2}.project-toolbar-trigger{min-width:0;max-width:190px;padding:5px 7px}.project-toolbar-label strong{max-width:105px}.project-toolbar-menu{left:auto;right:0}.header-center{display:none}}
+@media(hover:hover){.project-toolbar:not(.is-open):hover .project-toolbar-menu{opacity:1;visibility:visible;transform:translateY(0)}}
+
 </style>
 </head>
 <body>
 <header class="site-header">
   <a class="brand" href="#top" aria-label="INTENT home">INT<span>ENT</span></a>
+  <div class="project-toolbar" id="projectToolbar">
+    <button class="project-toolbar-trigger" id="projectToolbarTrigger" type="button" aria-haspopup="true" aria-expanded="false">
+      <span class="project-toolbar-mark">▦</span>
+      <span class="project-toolbar-label"><strong id="projectToolbarCurrent">My projects</strong><small id="projectToolbarWorkspace">Choose a project</small></span>
+      <span class="project-toolbar-chevron">⌄</span>
+    </button>
+    <div class="project-toolbar-menu" id="projectToolbarMenu">
+      <div class="project-toolbar-menu-head"><span>YOUR PROJECTS</span><span id="projectToolbarCount">0</span></div>
+      <div id="projectToolbarList" class="project-toolbar-list"><p class="project-toolbar-empty">Sign in to see your projects.</p></div>
+      <button class="project-toolbar-create" id="projectToolbarCreate" type="button">＋ Create a new project</button>
+    </div>
+  </div>
   <div class="header-center"><span class="header-context">Adaptive workspace</span><span class="header-divider"></span><span class="header-subtitle">Turn goals into focused work</span></div>
   <div class="profile-wrap" id="profileWrap">
     <button class="profile-trigger" id="profileTrigger" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Open account menu">
@@ -666,6 +708,56 @@ $("createBtn").addEventListener("click",async()=>{
 });
 
 
+function closeProjectToolbar(){
+  $("projectToolbar").classList.remove("is-open");
+  $("projectToolbarTrigger").setAttribute("aria-expanded","false");
+}
+function toggleProjectToolbar(){
+  const open=$("projectToolbar").classList.toggle("is-open");
+  $("projectToolbarTrigger").setAttribute("aria-expanded",String(open));
+}
+function updateProjectToolbar(projects){
+  const selectedId=$("projectSelect").value;
+  const selected=projects.find(p=>String(p.id)===String(selectedId));
+  $("projectToolbarCurrent").textContent=selected?selected.name:"My projects";
+  $("projectToolbarWorkspace").textContent=$("activeWorkspaceTitle").textContent||"Choose a project";
+  $("projectToolbarCount").textContent=String(projects.length);
+  const host=$("projectToolbarList");host.innerHTML="";
+  if(!projects.length){host.innerHTML='<p class="project-toolbar-empty">No projects yet. Create your first project.</p>';return}
+  projects.forEach(project=>{
+    const row=document.createElement("button");row.type="button";row.className="project-toolbar-project"+(String(project.id)===String(selectedId)?" selected":"");
+    const name=document.createElement("span");name.className="project-name";name.textContent=project.name;
+    const meta=document.createElement("span");meta.className="project-meta";meta.textContent=(project.workspaces||[]).length+" chats";
+    const check=document.createElement("span");check.className="project-check";check.textContent=String(project.id)===String(selectedId)?"✓":"";
+    row.append(name,meta,check);
+    row.addEventListener("click",()=>{
+      $("projectSelect").value=String(project.id);
+      $("addToProjectBtn").disabled=!activeWorkspaceId;
+      updateProjectToolbar(projects);closeProjectToolbar();
+    });
+    host.appendChild(row);
+    if((project.workspaces||[]).length){
+      const chats=document.createElement("div");chats.className="project-toolbar-workspaces";
+      project.workspaces.forEach(item=>{
+        const chat=document.createElement("button");chat.type="button";chat.textContent="↳ "+(item.title||item.goal||"Workspace");
+        chat.addEventListener("click",async()=>{
+          closeProjectToolbar();
+          const all=await api("/workspaces");const match=all.find(w=>String(w.id)===String(item.id));
+          if(match)await openSavedWorkspace(match);
+        });
+        chats.appendChild(chat);
+      });
+      host.appendChild(chats);
+    }
+  });
+}
+$("projectToolbarTrigger").addEventListener("click",toggleProjectToolbar);
+$("projectToolbar").addEventListener("mouseenter",()=>{if(window.matchMedia("(hover: hover)").matches){$("projectToolbar").classList.add("is-open");$("projectToolbarTrigger").setAttribute("aria-expanded","true")}});
+$("projectToolbar").addEventListener("mouseleave",()=>{if(window.matchMedia("(hover: hover)").matches)closeProjectToolbar()});
+document.addEventListener("click",event=>{if(!$("projectToolbar").contains(event.target))closeProjectToolbar()});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closeProjectToolbar()});
+$("projectToolbarCreate").addEventListener("click",()=>{closeProjectToolbar();$("projectsSection").scrollIntoView({behavior:"smooth",block:"center"});$("projectName").focus()});
+
 async function loadProjects(){
   if(!token)return;
   const select=$("projectSelect"), host=$("projectItems");
@@ -675,6 +767,7 @@ async function loadProjects(){
     select.innerHTML='<option value="">Choose a project</option>';
     host.innerHTML="";
     $("sidebarProjectCount").textContent=String(projects.length);
+    updateProjectToolbar(projects);
     if(!projects.length){host.innerHTML='<p class="sidebar-empty">No projects yet. Create your first project below.</p>';return}
     projects.forEach(project=>{
       const option=document.createElement("option");option.value=project.id;option.textContent=project.name;select.appendChild(option);
@@ -751,7 +844,7 @@ $("createProjectBtn").addEventListener("click",async()=>{
   }catch(error){$("projectStatus").textContent=error.message}
   finally{button.disabled=false;button.textContent="＋ Create project"}
 });
-$("projectSelect").addEventListener("change",()=>{$("addToProjectBtn").disabled=!$("projectSelect").value||!activeWorkspaceId});
+$("projectSelect").addEventListener("change",()=>{$("addToProjectBtn").disabled=!$("projectSelect").value||!activeWorkspaceId;loadProjects();});
 $("addToProjectBtn").addEventListener("click",async()=>{
   if(!activeWorkspaceId||!$("projectSelect").value)return;
   const button=$("addToProjectBtn");button.disabled=true;button.textContent="Adding…";
@@ -783,6 +876,7 @@ async function loadSavedWorkspaces(){
 async function openSavedWorkspace(workspace){
   activeWorkspaceId=workspace.id;
   if(workspace.workspace){renderWorkspace(workspace.workspace);$("activeWorkspaceTitle").textContent=workspace.workspace.workspace_title||workspace.title||"INTENT Assistant";}
+  $("projectToolbarWorkspace").textContent=$("activeWorkspaceTitle").textContent||"Workspace";
   $("workspaceChat").classList.remove("hidden");
   $("chatSendBtn").disabled=false;
   $("chatStatus").textContent="Loaded saved workspace.";
@@ -911,6 +1005,7 @@ $("chatInput").addEventListener("keydown",event=>{if(event.key==="Enter"&&!event
 
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function renderWorkspace(w){
+  $("projectToolbarWorkspace").textContent=w.workspace_title||"Workspace";
   const panels=(w.workspace_layout?.panels||[]).map(p=>'<article class="panel"><h3>'+escapeHtml(p.title)+'</h3><p>'+escapeHtml(p.purpose)+'</p>'+((p.recommended_apps||[]).map(a=>'<a class="app" href="'+safeUrl(a.name)+'" target="_blank" rel="noopener">'+escapeHtml(a.name)+'</a>').join(''))+'</article>').join('');
   const workflows=(w.workflows||[]).map(flow=>'<div class="workflow"><strong>'+escapeHtml(flow.name)+'</strong><p class="muted">'+escapeHtml(flow.goal)+'</p><ol>'+flow.steps.map(s=>'<li><strong>'+escapeHtml(s.application)+'</strong>: '+escapeHtml(s.action)+'<br><span class="muted">Output: '+escapeHtml(s.output)+'</span></li>').join('')+'</ol></div>').join('');
   const first=(w.first_steps||[]).map(s=>'<li>'+escapeHtml(s)+'</li>').join('');
