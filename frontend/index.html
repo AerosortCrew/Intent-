@@ -368,6 +368,143 @@ body{background:#090e18;color:#edf2fb}
 @media(max-width:760px){.project-toolbar{order:2}.project-toolbar-trigger{min-width:0;max-width:190px;padding:5px 7px}.project-toolbar-label strong{max-width:105px}.project-toolbar-menu{left:auto;right:0}.header-center{display:none}}
 @media(hover:hover){.project-toolbar:not(.is-open):hover .project-toolbar-menu{opacity:1;visibility:visible;transform:translateY(0)}}
 
+
+/* INTENT interface refresh — Gemini-inspired layout, with original INTENT identity */
+:root{
+  color-scheme:light;
+  --bg:#f7f8fc;--panel:#fff;--line:#e8eaf0;--muted:#737d90;--text:#202534;
+  --accent:#6558d9;--accent2:#188f83;--glow:rgba(101,88,217,.10)
+}
+html{scroll-padding-top:76px;background:#f7f8fc}
+body{min-height:100vh;background:#f7f8fc;color:#202534;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.site-header{height:66px;min-height:66px;position:sticky;top:0;z-index:60;padding:0 24px;gap:18px;background:rgba(247,248,252,.94);backdrop-filter:blur(18px);border-bottom:1px solid #eceef3}
+.brand{font-size:22px;letter-spacing:-1px;color:#25283a}
+.brand span{color:#6558d9}
+.project-toolbar{order:0;margin-left:4px}
+.project-toolbar-trigger{min-width:185px;max-width:260px;padding:7px 10px;border-radius:13px}
+.project-toolbar-trigger:hover,.project-toolbar.is-open .project-toolbar-trigger{background:#eceef5!important;border-color:#e4e6ee}
+.project-toolbar-mark{background:#e9e7ff;color:#6558d9;border-radius:10px}
+.project-toolbar-label strong{color:#25283a}
+.project-toolbar-label small{color:#7e8798}
+.project-toolbar-menu{background:#fff;border:1px solid #e8eaf0;box-shadow:0 14px 40px rgba(30,39,64,.13)}
+.project-toolbar-menu-head{color:#8790a1}
+.project-toolbar-project{color:#30384b!important}
+.project-toolbar-project:hover,.project-toolbar-project.selected{background:#f1f0ff!important;border-color:#e7e4ff}
+.project-toolbar-project .project-meta{color:#8992a3}
+.project-toolbar-workspaces{border-color:#e0e3ec}
+.project-toolbar-workspaces button{color:#68748a!important}
+.project-toolbar-workspaces button:hover{background:#f3f4f8!important;color:#343d50!important}
+.project-toolbar-create{background:#f0efff!important;color:#5549c5!important;border-color:#e5e2ff}
+.project-toolbar-create:hover{background:#e8e5ff!important}
+.header-center{margin:0 auto;color:#7d8798}
+.header-context{color:#59647a;font-weight:650}
+.header-subtitle{color:#9aa2b0}
+.profile-trigger{background:transparent!important;box-shadow:none!important;border:1px solid #e7e9ef;color:#424b5d!important;border-radius:99px;padding:5px 11px}
+.profile-trigger:hover{background:#eef0f6!important;transform:none!important}
+.profile-avatar{background:#e8e6ff;color:#5b50c9}
+.profile-menu{background:#fff;border-color:#e6e9f0;box-shadow:0 15px 40px rgba(30,39,64,.14)}
+.profile-menu input{background:#f8f9fc;color:#273148;border-color:#e2e6ee}
+main{width:100%;max-width:none;margin:0;padding:0 30px 60px}
+.hero{display:none}
+.app-layout{width:100%;max-width:1600px;margin:0 auto;min-height:calc(100vh - 66px);grid-template-columns:258px minmax(0,1fr);gap:0;align-items:stretch}
+.app-sidebar{position:sticky;top:66px;height:calc(100vh - 66px);min-height:580px;max-height:none;overflow:auto;padding:24px 15px 18px 0;background:#f7f8fc;border:0;border-right:1px solid #e9ebf1;border-radius:0;box-shadow:none}
+.sidebar-new{display:flex;align-items:center;justify-content:flex-start;gap:11px;width:auto;min-width:145px;margin:2px 0 24px;padding:12px 16px;background:#e9e7ff!important;color:#5147bd!important;border:1px solid #e3e0ff;box-shadow:none!important;border-radius:14px;font-size:12px}
+.sidebar-new:hover{background:#dfdcff!important;transform:none!important}
+.sidebar-nav{display:grid;gap:4px}
+.sidebar-link{display:flex;align-items:center;gap:12px;padding:10px 13px;border-radius:11px;color:#606b7e;font-size:12px;font-weight:650;text-decoration:none}
+.sidebar-link:hover,.sidebar-link.active{background:#eceef5;color:#343d52}
+.sidebar-link span{width:17px;color:#747f94;text-align:center;font-size:15px}
+.sidebar-project-head{margin:26px 7px 9px;color:#8a93a3;font-size:9px;letter-spacing:1.1px}
+.sidebar-count{background:#e9eaf1;color:#667187}
+.sidebar-project-list .panel>strong{color:#465167}
+.sidebar-project-list .saved-workspace-btn{color:#69758a!important;border-radius:9px!important}
+.sidebar-project-list .saved-workspace-btn:hover{background:#eceef5!important;color:#30394d!important}
+.sidebar-create-project{border-color:#e6e8ef}
+.sidebar-section-title{color:#515d72}
+.sidebar-create-project input,.sidebar-create-project textarea{background:#fff!important;border-color:#e3e6ee!important;color:#293449}
+.sidebar-create-project button{background:#6558d9!important;color:#fff!important;box-shadow:none!important}
+.sidebar-bottom{border-color:#e6e8ef;color:#8791a1}
+.sidebar-status-dot{background:#20a58e;box-shadow:0 0 0 3px #dff4ef}
+.app-main{min-width:0;display:flex;flex-direction:column;align-items:center;gap:22px;padding:clamp(50px,9vh,105px) 30px 65px}
+.goal-card{width:min(100%,850px);display:flex;flex-direction:column;gap:20px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.goal-card-copy{text-align:center}
+.goal-card-copy .eyebrow{justify-content:center;color:#6558d9;font-size:10px;letter-spacing:1.5px}
+.goal-card-copy h2{margin:0 0 9px;color:#252b3a;font-size:clamp(28px,3.6vw,42px);font-weight:650;letter-spacing:-1.5px}
+.goal-card-copy p{max-width:580px;margin:0 auto;color:#7a8496;font-size:13px;line-height:1.7}
+.goal-entry{width:100%;padding:13px 15px 12px;background:#fff;border:1px solid #e3e6ee;border-radius:25px;box-shadow:0 5px 22px rgba(30,40,70,.06);transition:border-color .2s,box-shadow .2s}
+.goal-entry:focus-within{border-color:#b8b1f4;box-shadow:0 7px 28px rgba(90,78,190,.10)}
+.goal-entry textarea{min-height:75px;max-height:180px;padding:9px 11px;border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;color:#293247;font-size:14px;resize:vertical}
+.goal-entry textarea::placeholder{color:#969eac}
+.goal-entry-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 3px 0}
+.goal-entry-footer .note{color:#929aaa;font-size:10px}
+.goal-entry-footer button{width:auto;margin:0;padding:10px 16px;border-radius:20px;background:#6558d9!important;color:white!important;box-shadow:none!important}
+.goal-entry-footer button:hover{background:#5549c5!important;transform:none!important}
+.workspace{width:min(100%,1000px);min-height:240px;padding:22px 24px;background:#fff;border:1px solid #e8eaf0;border-radius:18px;box-shadow:0 4px 18px rgba(30,40,70,.035)}
+.workspace>.topline{border-bottom:1px solid #eff0f4}
+.workspace>.topline h2{color:#293247}
+.workspace .empty{background:#fafbfe;border-color:#e0e4ed;color:#7e899b}
+.workspace .empty strong{color:#4b566b}
+.workspace .empty p{color:#8791a2}
+.panel{background:#fbfcfe;border-color:#e9ebf1;box-shadow:none}
+.panel:hover{border-color:#d5d0fb;box-shadow:0 5px 15px rgba(30,40,70,.04);transform:translateY(-1px)}
+.panel h3{color:#2f3a50}
+.panel p,.summary,.workflow,.steps{color:#737f93}
+.app{background:#f0efff;border-color:#e6e3ff;color:#554bc0}
+.app:hover{background:#e6e3ff}
+.pill{background:#e9f7f3;border-color:#d8f0e9;color:#178978}
+.section h3{color:#354158}
+.command-centre,.app-directory{background:#fff;border:1px solid #e8eaf0;border-radius:18px;box-shadow:0 4px 18px rgba(30,40,70,.035)}
+#workspaceChat{width:min(100% - 40px,1380px);margin:22px auto 35px;border-radius:18px;background:#fff;border-color:#e8eaf0;box-shadow:0 5px 22px rgba(30,40,70,.05)}
+.chat-sidebar{background:#f8f9fc;border-color:#e9ebf1}
+.chat-brand{color:#252b3a}
+.chat-brand span{color:#6558d9}
+.chat-sidebar h3{color:#7c8799}
+.chat-sidebar input,.chat-sidebar select{background:#fff!important;color:#293449!important;border-color:#e2e6ee!important}
+.chat-main{background:#fff}
+.chat-main-head{border-color:#eceef3}
+.chat-main-head h2{color:#283349}
+.chat-log{background:#fff}
+.chat-message.user{background:#e9e7ff;color:#37316f}
+.chat-message.assistant{background:#f5f6fa;border-color:#eceef3;color:#354158}
+.chat-composer-wrap{background:#fff}
+.chat-composer{border-color:#e0e4ec;box-shadow:0 4px 16px rgba(30,40,70,.05)}
+.chat-composer textarea{color:#293449}
+.chat-composer button{background:#6558d9!important;box-shadow:none!important}
+.chat-result{background:#fbfcfe;border-color:#e8eaf0;color:#354158}
+.saved-workspace-btn{background:#fff!important;border-color:#e5e8ef!important;color:#5c687e!important}
+.saved-workspace-btn:hover{background:#f0efff!important;border-color:#e1ddff!important}
+input,textarea,select{color:#293449}
+button{box-shadow:none}
+@media(max-width:900px){
+ main{padding:0 18px 45px}
+ .app-layout{grid-template-columns:220px minmax(0,1fr)}
+ .app-sidebar{padding-right:12px}
+ .app-main{padding:55px 18px 45px}
+}
+@media(max-width:700px){
+ .site-header{height:62px;min-height:62px;padding:0 13px;gap:7px}
+ .brand{font-size:20px}
+ .header-center{display:none}
+ .project-toolbar{margin-left:0}
+ .project-toolbar-trigger{min-width:0;max-width:165px;padding:5px 7px}
+ .project-toolbar-label strong{max-width:85px}
+ main{padding:0 12px 35px}
+ .app-layout{display:flex;flex-direction:column;min-height:0}
+ .app-sidebar{position:static;width:100%;height:auto;min-height:0;max-height:none;order:2;padding:14px 0 18px;border:0;border-top:1px solid #e9ebf1}
+ .sidebar-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sidebar-project-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sidebar-create-project{margin-top:10px}
+ .sidebar-bottom{margin-top:10px}
+ .app-main{order:1;padding:55px 4px 32px}
+ .goal-card-copy h2{font-size:29px}
+ .goal-entry{border-radius:20px}
+ .goal-entry-footer{align-items:flex-start;flex-direction:column}
+ .goal-entry-footer button{width:100%}
+ .workspace{padding:17px}
+ #workspaceChat{width:calc(100% - 20px);margin:12px auto 25px}
+}
+@media(prefers-reduced-motion:reduce){.project-toolbar-menu,.project-toolbar-chevron{transition:none}}
+
 </style>
 </head>
 <body>
