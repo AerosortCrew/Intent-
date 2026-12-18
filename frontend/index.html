@@ -534,6 +534,16 @@ button{box-shadow:none}
       <label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
       <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your password">
       <div class="profile-actions"><button id="loginBtn" type="button">Sign in</button><button id="registerBtn" type="button">Create account</button></div>
+      <button id="forgotPasswordBtn" type="button" style="width:auto;margin:8px 0 0;padding:4px 0;background:transparent;color:#6257e8;box-shadow:none;text-decoration:underline">Forgot password?</button>
+      <div id="passwordResetPanel" class="hidden" style="margin-top:12px;padding:12px;border:1px solid #e5e9f1;border-radius:10px;background:#f8f9fc">
+        <p class="note" style="margin:0 0 8px">Enter your email above. INTENT will send a one-time reset code if the account is registered.</p>
+        <button id="sendPasswordResetCodeBtn" type="button">Send reset code</button>
+        <label for="passwordResetCode">Email verification code</label>
+        <input id="passwordResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Code from your email">
+        <label for="passwordResetNewPassword">New password</label>
+        <input id="passwordResetNewPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+        <button id="confirmPasswordResetBtn" type="button">Set new password</button>
+      </div>
       <div class="profile-foot"><span id="loginStatus" class="status" aria-live="polite">Sign in to access your projects.</span><button id="logoutBtn" type="button" class="hidden">Log out</button></div>
     </div>
   </div>
@@ -813,6 +823,37 @@ $("registerBtn").addEventListener("click",async()=>{
     $("password").value=""; refreshGoogleStatus(); loadSavedWorkspaces(); loadProjects();
   }catch(e){$("loginStatus").textContent=e.message}
   finally{btn.disabled=false;$("loginBtn").disabled=false}
+});
+
+$("forgotPasswordBtn").addEventListener("click",()=>{
+  $("passwordResetPanel").classList.toggle("hidden");
+  $("loginStatus").textContent="Enter your account email, then request a one-time reset code.";
+});
+$("sendPasswordResetCodeBtn").addEventListener("click",async()=>{
+  const email=$("email").value.trim();
+  if(!email){$("loginStatus").textContent="Enter your account email first.";return}
+  const btn=$("sendPasswordResetCodeBtn");btn.disabled=true;$("loginStatus").textContent="Requesting a password reset code…";
+  try{
+    const result=await authClient.forgetPassword.emailOtp({email});
+    if(result.error) throw new Error(result.error.message||"Could not request a reset code.");
+    $("loginStatus").textContent="If this email is registered, a one-time code has been sent. Check your inbox.";
+  }catch(error){$("loginStatus").textContent=error.message||"Password reset is unavailable. Check the Neon Auth Email OTP setting."}
+  finally{btn.disabled=false}
+});
+$("confirmPasswordResetBtn").addEventListener("click",async()=>{
+  const email=$("email").value.trim(),otp=$("passwordResetCode").value.trim(),password=$("passwordResetNewPassword").value;
+  if(!email||!otp||!password){$("loginStatus").textContent="Enter your email, the code, and a new password.";return}
+  if(password.length<8){$("loginStatus").textContent="Use a new password with at least 8 characters.";return}
+  const btn=$("confirmPasswordResetBtn");btn.disabled=true;$("loginStatus").textContent="Updating your password…";
+  try{
+    const result=await authClient.emailOtp.resetPassword({email,otp,password});
+    if(result.error) throw new Error(result.error.message||"The code was not accepted.");
+    $("passwordResetCode").value="";$("passwordResetNewPassword").value="";
+    $("passwordResetPanel").classList.add("hidden");
+    $("loginStatus").textContent="Password updated. Sign in using your new password.";
+    $("password").value="";
+  }catch(error){$("loginStatus").textContent=error.message||"Could not reset the password. Request a fresh code and try again."}
+  finally{btn.disabled=false}
 });
 
 $("commandBtn").addEventListener("click",async()=>{
